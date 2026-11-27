@@ -23,6 +23,7 @@ import { Checkbox, Field, Fields, NumberInput, SelectInput, TextInput } from '..
 import { useStudio } from '../store.ts'
 import { TOOLS } from '../tools.ts'
 import { BAR, ui } from '../theme.ts'
+import { BackgroundPixelizer, BgPixelPreview } from './bgpixel.tsx'
 import { PixelArtConverter, PixelArtPreview } from './pixelart.tsx'
 import { RoomGenerator, RoomPreview } from './roomgen.tsx'
 import { PixelCanvas, Range, Section, canvasPng, checkerboard, downloadBlob, rgbaCanvas } from './toolkit.tsx'
@@ -32,6 +33,7 @@ export function ToolView({ id }: { id?: string }) {
   if (!id) return <ToolsGallery />
   if (id === 'tileset-generator') return <TilesetGenerator />
   if (id === 'pixel-art') return <PixelArtConverter />
+  if (id === 'bg-pixelizer') return <BackgroundPixelizer />
   if (id === 'room-generator') return <RoomGenerator />
   return <Message>There is no tool called “{id}”.</Message>
 }
@@ -72,6 +74,7 @@ function ToolsGallery() {
 
 function ToolPreview({ id }: { id: string }) {
   if (id === 'pixel-art') return <PixelArtPreview />
+  if (id === 'bg-pixelizer') return <BgPixelPreview />
   if (id === 'room-generator') return <RoomPreview />
   return <TilesetPreview id={id} />
 }

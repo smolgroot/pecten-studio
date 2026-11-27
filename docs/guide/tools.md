@@ -1,6 +1,6 @@
 # Tools
 
-**Tools**, in the Project sidebar and on the activity bar, opens a gallery of helpers that make assets: the [Platformer tileset generator](#platformer-tileset-generator), the [Metroidvania room generator](#metroidvania-room-generator) and the [Pixel art converter](#pixel-art-converter). Click a card to open a tool in the main area. What a tool saves goes into the game folder like any other file.
+**Tools**, in the Project sidebar and on the activity bar, opens a gallery of helpers that make assets: the [Platformer tileset generator](#platformer-tileset-generator), the [Metroidvania room generator](#metroidvania-room-generator), the [Pixel art converter](#pixel-art-converter) and the [Background pixelizer](#background-pixelizer). Click a card to open a tool in the main area. What a tool saves goes into the game folder like any other file.
 
 ## Platformer tileset generator
 
@@ -119,3 +119,69 @@ The second toolbar button shows the original next to the result. The grid button
 - **Inner lines** darkens the darker side of strong colour edges inside the shape. Higher values catch weaker edges.
 
 Strokes are drawn before the palette is fitted, so they count toward the colours.
+
+## Background pixelizer
+
+Turns a painting, a render or a photo into a room background the build accepts: framed to a background size, drawn as pixel art, and its colours fitted tile by tile to the GBA's background palettes.
+
+![The Background pixelizer with a picture of the game framed to the screen size and its colours fitted tile by tile, counted with the Badlands room in place of one of its backgrounds: the Room and Tiles sections in the side panel, with the tile limit left by the room's tileset, and the room's tile and palette readout above the view](/screenshots/bg-pixelizer.png)
+
+1. Bring in a picture, in the same ways as in the pixel art converter: **Open…**, **Paste** or `Ctrl+V` (`⌘V`), drop a file on the view, or pick a PNG of the game in **From game**.
+2. Pick a size and the framing, adjust the picture, and set the palettes (see below). The view redraws as you go.
+3. Under **Room**, pick the room the picture is for, so it is counted with that room's tileset and made to fit beside it (see [Room](#room)).
+4. Name it and press **Save to project**. This writes the PNG to the folder you chose, `assets/backgrounds` by default, and asks before it replaces a file. With **Add to** the room on, it also sets the PNG as a background of that room. **Open** shows the PNG in the [pixel editor](./pixel-editor), and **Open room** opens the room. **PNG** downloads the picture instead.
+
+The grid button shows the 8 × 8 tiles.
+
+### Size and framing
+
+- **Size**: *Screen 240 × 160*, *256 × 256*, *512 × 256*, *256 × 512* or *512 × 512*, or type a width and height. A typed size is rounded to whole 8 × 8 tiles, up to 512 a side.
+- **Framing**: *Fill* crops the picture to the size. Drag the picture in the view to move the crop, and use **Zoom** (1 to 4) to crop closer. *Fit* shows the whole picture, with bars in the colour you pick under **Bars**. *Stretch* fills the size and ignores the picture's shape.
+- **Pixel size**: 1, 2, 4 or 8. The picture is drawn as blocks of that many screen pixels, so it looks like pixel art at full size. The default is 2. Only sizes that divide 8 are offered, so a block never crosses a tile border.
+
+### Adjust
+
+**Brightness**, **Contrast** and **Saturation** go from −100 to 100. **Smoothing** (0 to 100, 30 by default) evens out noise and keeps edges. Less noise means fewer colours in each tile, which helps the palettes fit, so raise it for a busy photo.
+
+### GBA palettes
+
+The GBA has 16 background palettes of 15 colours and transparent, and each 8 × 8 tile uses one of them. So the tool fits colours tile by tile, not across the whole picture.
+
+- **Palettes**: how many palettes the picture may use, 1 to 16 (8 by default). The room's tileset needs palettes too, so leave room for it; with a room chosen, the [Tiles](#tiles) section says how many it leaves.
+- **Colours**: how many colours each palette holds, 2 to 15.
+- **Dither**: *None*, *Ordered* (a regular pattern) or *Diffusion* (a looser grain). Either way, a pixel only takes a colour from its own tile's palette.
+
+Every colour is snapped to the GBA's 5 bits a channel. **Result** shows the palettes the picture uses, as the GBA shows them. The build packs a background's tiles into palettes in its own way; the tool packs them the same way, so these are the palettes the build makes, and the build never needs more than **Palettes**. It may need fewer when the picture allows.
+
+### Room
+
+The picture shares video memory with the room's tileset and its other background, so the tool can count it with a room.
+
+- **Count with**: a room, or *None: count it alone*. It starts on the room that was open when you opened the tool.
+- **Place**: where the picture goes in that room. *As its background* or *Added in front* when the room has a free background, or *In place of* one of its pictures, by file name. A room has at most 2 backgrounds, and the GBA draws four layers, so tile layers and backgrounds together are at most 4. When a room has no free background, you pick one to replace.
+- **Parallax**: how fast the picture scrolls across and down, in percent of the camera's, as in the room's Properties. It starts at the replaced background's, or 25 behind and 50 in front.
+
+### Tiles
+
+Video memory holds 1024 background tiles, shared by the room's tileset and its backgrounds.
+
+- **Leave room for** the room's tileset (on by default): the **Tile limit** is what the room leaves, 1024 less the tiles of every room drawn with its tileset and those of its other background. With no room chosen, the limit is 1024.
+- Turn it off to type the **Tile limit** yourself, from 1 to 1024.
+
+The tool merges the most alike tiles, the rarest first, until the picture has no more different tiles than the limit. A tile that appears often is kept, and the rarer ones take its pixels. The line under the limit says how many tiles and palettes the room leaves, and suggests a lower **Palettes** when you have set more than the room leaves.
+
+With the default settings, a picture at any size fits video memory on its own.
+
+### The readout
+
+The bar above the view shows the tiles and palettes against the 1024 and 16 video memory holds, such as "941/1024 tiles · 9/16 palettes". A tile that repeats counts once. It turns amber from 90% of a limit and red past it.
+
+- With no room chosen, it counts the picture as the build counts a background on its own.
+- With a room chosen, it counts the picture with that room's tileset (the tiles every room drawn with it uses) and its other background, exactly as the room's own [Tile and palette budget](./rooms#tile-and-palette-budget) does. The text beside the size then also shows the picture's own count, such as "alone 156 tiles, 8 palettes". Hover the bar to see how the count is made up.
+
+### Save
+
+With a room chosen, **Add to** the room (on by default) also sets the saved PNG as a background of that room, in the place and at the parallax you picked under **Room**. This is one change: one Undo (`Ctrl+Z`) in the room takes it out again. The PNG stays in the folder.
+
+With it off, add the PNG to a room as a background in the room's Properties (see [Backgrounds](./rooms#backgrounds)).
+

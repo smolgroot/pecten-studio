@@ -284,6 +284,39 @@ export const Audio = z.object({
   sfx: z.array(z.object({ id: Id, name: z.string().min(1), file: AssetPath })).default([]),
 })
 
+/** One property of a game's own behaviour, as JSON Schema: what codegen writes for it. */
+const GameBehaviourProp = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('integer'), minimum: z.number().int(), maximum: z.number().int(), default: z.number().int().optional(), description: z.string() }),
+  z.object({ type: z.literal('boolean'), default: z.boolean().optional(), description: z.string() }),
+])
+
+/** A behaviour the game declares in its own code, as its build writes it to `studio/behaviours.json`. */
+export const GameBehaviour = z.object({
+  id: Id,
+  /** Its number in the ROM: a game's are 32768 (0x8000) and up. */
+  number: z.number().int().min(0x8000).max(0xffff),
+  summary: z.string(),
+  /** Its properties in the order the ROM holds them. */
+  order: z.array(z.string()),
+  schema: z.object({
+    type: z.literal('object'),
+    properties: z.record(z.string(), GameBehaviourProp),
+    required: z.array(z.string()),
+    additionalProperties: z.literal(false),
+  }),
+})
+
+/** `studio/behaviours.json`: written by the game's build, never by the studio. */
+export const GameBehaviours = z.object({
+  $comment: z.string().optional(),
+  behaviours: z.array(GameBehaviour).default([]),
+})
+
+/** Where the game's build writes its behaviours for the studio. */
+export const GAME_BEHAVIOURS_FILE = 'studio/behaviours.json'
+
+export type GameBehaviour = z.infer<typeof GameBehaviour>
+export type GameBehaviours = z.infer<typeof GameBehaviours>
 export type CollisionClass = z.infer<typeof CollisionClass>
 export type PropertyDef = z.infer<typeof PropertyDef>
 export type EntityType = z.infer<typeof EntityType>

@@ -1,10 +1,8 @@
-// The pixel art converter: a picture in (opened, pasted, dropped or from the game folder),
-// a small GBA-ready image out. The image work is in core's pixelart.ts.
+// The pixel art converter: a picture in (picture.tsx), a small GBA-ready image out. The
+// image work is in core's pixelart.ts.
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward'
 import CompareOutlinedIcon from '@mui/icons-material/CompareOutlined'
-import ContentPasteOutlinedIcon from '@mui/icons-material/ContentPasteOutlined'
 import DownloadOutlinedIcon from '@mui/icons-material/DownloadOutlined'
-import FolderOpenOutlinedIcon from '@mui/icons-material/FolderOpenOutlined'
 import GridOnIcon from '@mui/icons-material/GridOn'
 import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined'
 import SaveOutlinedIcon from '@mui/icons-material/SaveOutlined'
@@ -15,63 +13,15 @@ import Typography from '@mui/material/Typography'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { DEFAULT_PIXELART, PIXELART_MAX_SIZE, PIXELART_SIZES, convertPixelArt, slugify } from '@pecten-studio/core'
 import type { PixelArtOptions, PixelArtResult, PixelCanvasMode, PixelDither, PixelImage, PixelSampling } from '@pecten-studio/core'
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import type { DragEvent } from 'react'
-import { api, fileUrl } from '../api.ts'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { api } from '../api.ts'
 import { Checkbox, Field, Fields, NumberInput, SelectInput, TextInput } from '../fields.tsx'
 import { useStudio } from '../store.ts'
 import { BAR, ui } from '../theme.ts'
+import { DropZone, PictureSection, usePicture } from './picture.tsx'
+import type { Source } from './picture.tsx'
 import { PixelCanvas, Range, Section, canvasPng, checkerboard, downloadBlob, rgbaCanvas } from './toolkit.tsx'
 import { Divider, GridOverlay, ToolButton, Viewport } from './views.tsx'
-
-// ---------------------------------------------------------------------------------------
-// The picture being converted
-
-interface Source {
-  /** File name, or what it was pasted as. */
-  name: string
-  /** Size of the picture as it came in. */
-  width: number
-  height: number
-  /** The pixels worked on, shrunk to at most MAX_SOURCE on a side so changes stay quick. */
-  image: PixelImage
-  /** For showing the original next to the result. */
-  url: string
-  /** Bumped per picture, so the view resets its zoom. */
-  key: number
-}
-
-/** Larger pictures are shrunk on the way in: a result is at most 512 px, so this keeps 2× of detail. */
-const MAX_SOURCE = 1024
-let sources = 0
-/** The last picture, kept while the studio is open so switching tabs does not lose it. */
-let lastSource: Source | null = null
-
-async function loadSource(from: Blob | string, name: string): Promise<Source> {
-  const url = typeof from === 'string' ? from : URL.createObjectURL(from)
-  const image = new Image()
-  image.src = url
-  try {
-    await image.decode()
-  } catch {
-    throw new Error(`${name} is not a picture the browser can open.`)
-  }
-  const { naturalWidth: width, naturalHeight: height } = image
-  const scale = Math.min(1, MAX_SOURCE / Math.max(width, height))
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(width * scale))
-  canvas.height = Math.max(1, Math.round(height * scale))
-  const context = canvas.getContext('2d', { willReadFrequently: true })!
-  context.imageSmoothingQuality = 'high'
-  context.drawImage(image, 0, 0, canvas.width, canvas.height)
-  const data = context.getImageData(0, 0, canvas.width, canvas.height)
-  return { name, width, height, url, key: ++sources, image: { width: data.width, height: data.height, rgba: data.data } }
-}
-
-const imageFile = (items: DataTransferItemList | null | undefined): File | null => {
-  for (const item of items ?? []) if (item.kind === 'file' && item.type.startsWith('image/')) return item.getAsFile()
-  return null
-}
 
 // ---------------------------------------------------------------------------------------
 // Options
@@ -130,8 +80,8 @@ function describe(result: PixelArtResult): string {
 
 export function PixelArtConverter() {
   const [options, setOptions] = useState<PixelArtOptions>(loadOptions)
-  const [source, setSourceState] = useState<Source | null>(() => lastSource)
-  const [error, setError] = useState<string | null>(null)
+  const picture = usePicture('pixel-art')
+  const { source } = picture
   const [view, setView] = useState<'result' | 'compare'>('result')
   const [grid, setGrid] = useState(false)
   const narrow = !useMediaQuery('(min-width:800px)')
@@ -139,49 +89,6 @@ export function PixelArtConverter() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(options)) } catch { /* storage unavailable */ }
   }, [options])
   const set = (patch: Partial<PixelArtOptions>) => setOptions((o) => ({ ...o, ...patch }))
-
-  const open = useCallback(async (from: Blob | string, name: string) => {
-    try {
-      const next = await loadSource(from, name)
-      if (lastSource?.url.startsWith('blob:')) URL.revokeObjectURL(lastSource.url)
-      lastSource = next
-      setSourceState(next)
-      setError(null)
-    } catch (e) {
-      setError((e as Error).message)
-    }
-  }, [])
-
-  // Ctrl+V anywhere in the tool takes a picture from the clipboard.
-  useEffect(() => {
-    const onPaste = (event: ClipboardEvent) => {
-      const file = imageFile(event.clipboardData?.items)
-      if (!file) return
-      event.preventDefault()
-      void open(file, 'pasted image')
-    }
-    window.addEventListener('paste', onPaste)
-    return () => window.removeEventListener('paste', onPaste)
-  }, [open])
-
-  const paste = async () => {
-    try {
-      for (const item of await navigator.clipboard.read()) {
-        const type = item.types.find((t) => t.startsWith('image/'))
-        if (type) return void open(await item.getType(type), 'pasted image')
-      }
-      setError('There is no picture on the clipboard.')
-    } catch {
-      setError('The clipboard cannot be read from here: press Ctrl+V (⌘V) instead.')
-    }
-  }
-
-  const onDrop = (event: DragEvent) => {
-    const file = [...event.dataTransfer.files].find((f) => f.type.startsWith('image/'))
-    if (!file) return
-    event.preventDefault()
-    void open(file, file.name)
-  }
 
   // Sliders move the deferred copy, so dragging stays smooth on large pictures.
   const deferred = useDeferredValue(options)
@@ -199,19 +106,19 @@ export function PixelArtConverter() {
   return (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: narrow ? 'column' : 'row', minHeight: 0 }}>
       <Box sx={{ width: narrow ? 'auto' : ui(300), flexShrink: 0, overflow: 'auto', borderRight: narrow ? 0 : 1, borderBottom: narrow ? 1 : 0, borderColor: 'divider', bgcolor: 'background.paper', maxHeight: narrow ? '45%' : 'none' }}>
-        <SourceSection source={source} error={error} open={open} paste={() => void paste()} />
+        <PictureSection picture={picture} />
         <PixelateSection options={options} set={set} />
         <PaletteSection options={options} set={set} palette={result?.palette ?? []} />
         <StrokeSection options={options} set={set} />
         <SaveSection source={source} result={result} />
       </Box>
-      <Box sx={{ flex: 1, minWidth: 0, minHeight: 0 }} onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>
+      <Box sx={{ flex: 1, minWidth: 0, minHeight: 0 }} onDragOver={(event) => event.preventDefault()} onDrop={picture.onDrop}>
         {source && result ? (
           <Viewport key={`${source.key}:${options.size}`} initialZoom={Math.max(1, Math.min(16, Math.floor(256 / Math.max(result.width, result.height))))} maxZoom={24} tools={tools} info={describe(result)}>
             {(zoom) => <Result source={source} result={result} zoom={zoom} compare={view === 'compare'} grid={grid} />}
           </Viewport>
         ) : (
-          <DropZone open={open} paste={() => void paste()} error={error} />
+          <DropZone picture={picture} hint="Or paste one with Ctrl+V (⌘V), open a file, or pick a PNG of the game on the left. PNG, JPEG, GIF and WebP work; transparency is kept." />
         )}
       </Box>
     </Box>
@@ -242,70 +149,8 @@ function Result({ source, result, zoom, compare, grid }: { source: Source; resul
   )
 }
 
-function OpenButtons({ open, paste }: { open: (from: Blob, name: string) => void; paste: () => void }) {
-  const input = useRef<HTMLInputElement>(null)
-  return (
-    <>
-      <input
-        ref={input}
-        type="file"
-        hidden
-        accept="image/png,image/jpeg,image/gif,image/webp,image/bmp"
-        onChange={(event) => {
-          const file = event.target.files?.[0]
-          event.target.value = ''
-          if (file) open(file, file.name)
-        }}
-      />
-      <Button variant="outlined" startIcon={<FolderOpenOutlinedIcon />} onClick={() => input.current?.click()}>Open…</Button>
-      <Button variant="outlined" startIcon={<ContentPasteOutlinedIcon />} onClick={paste}>Paste</Button>
-    </>
-  )
-}
-
-function DropZone({ open, paste, error }: { open: (from: Blob, name: string) => void; paste: () => void; error: string | null }) {
-  return (
-    <Box sx={{ height: '100%', display: 'grid', placeItems: 'center', p: 4, bgcolor: '#161616' }}>
-      <Box sx={{ border: '1px dashed #3a3a3a', borderRadius: 2, p: 5, maxWidth: 420, textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-        <ImageOutlinedIcon sx={{ fontSize: 40, color: 'text.secondary' }} />
-        <Typography sx={{ fontWeight: 600 }}>Drop a picture here</Typography>
-        <Typography variant="body2" color="text.secondary">Or paste one with Ctrl+V (⌘V), open a file, or pick a PNG of the game on the left. PNG, JPEG, GIF and WebP work; transparency is kept.</Typography>
-        <Box sx={{ display: 'flex', gap: 1 }}><OpenButtons open={open} paste={paste} /></Box>
-        {error && <Typography variant="body2" color="error">{error}</Typography>}
-      </Box>
-    </Box>
-  )
-}
-
 // ---------------------------------------------------------------------------------------
 // Side panel
-
-function SourceSection({ source, error, open, paste }: { source: Source | null; error: string | null; open: (from: Blob | string, name: string) => void; paste: () => void }) {
-  const assets = useStudio((s) => s.bundle?.assets ?? [])
-  const revision = useStudio((s) => s.revision)
-  const pngs = useMemo(() => assets.filter((a) => a.path.toLowerCase().endsWith('.png')).map((a) => ({ value: a.path, label: a.path.replace(/^assets\//, '') })), [assets])
-  const [picked, setPicked] = useState('')
-  return (
-    <Section title="Picture">
-      <Fields>
-        <Field label="">
-          <OpenButtons open={open} paste={paste} />
-        </Field>
-        {pngs.length > 0 && (
-          <Field label="From game">
-            <SelectInput label="A PNG of the game" value={picked} options={pngs} onChange={(path) => { setPicked(path); open(fileUrl(path, revision), path.split('/').pop()!) }} />
-          </Field>
-        )}
-        {source && (
-          <Field label="Original">
-            <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>{source.name} · {source.width} × {source.height} px</Typography>
-          </Field>
-        )}
-        {error && <Field label=""><Typography variant="body2" color="error">{error}</Typography></Field>}
-      </Fields>
-    </Section>
-  )
-}
 
 type Setter = (patch: Partial<PixelArtOptions>) => void
 

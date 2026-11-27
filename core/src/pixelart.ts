@@ -324,12 +324,13 @@ export interface QuantizeOptions {
 
 // Channel weights for colour distance: the eye is most sensitive to green.
 const WR = 2, WG = 4, WB = 3
-const distance = (a: Rgb, r: number, g: number, b: number) => WR * (a[0] - r) ** 2 + WG * (a[1] - g) ** 2 + WB * (a[2] - b) ** 2
+export const colourDistance = (a: Rgb, r: number, g: number, b: number): number => WR * (a[0] - r) ** 2 + WG * (a[1] - g) ** 2 + WB * (a[2] - b) ** 2
 
-interface Swatch { rgb: Rgb; count: number }
+/** A colour and how many pixels have it. */
+export interface Swatch { rgb: [number, number, number]; count: number }
 
-/** Median cut over weighted colours, then a few rounds of k-means to settle the centres. */
-function buildPalette(swatches: Swatch[], n: number): Rgb[] {
+/** Median cut over weighted colours, then a few rounds of k-means to settle the centres. The centres are not rounded or snapped. */
+export function buildPalette(swatches: Swatch[], n: number): Rgb[] {
   if (n <= 0 || !swatches.length) return []
   if (swatches.length <= n) return swatches.map((s) => s.rgb)
   let boxes: Swatch[][] = [swatches]
@@ -370,7 +371,7 @@ function buildPalette(swatches: Swatch[], n: number): Rgb[] {
     for (const s of swatches) {
       let best = 0, bestD = Infinity
       centres.forEach((c, i) => {
-        const d = distance(c, ...s.rgb)
+        const d = colourDistance(c, ...s.rgb)
         if (d < bestD) { bestD = d; best = i }
       })
       const sum = sums[best]!
@@ -381,7 +382,8 @@ function buildPalette(swatches: Swatch[], n: number): Rgb[] {
   return centres
 }
 
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+/** A 4 × 4 ordered dither pattern, 0 to 15. */
+export const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
 
 /**
  * Fits the picture to at most `colours` GBA colours (5 bits a channel) plus transparent.
@@ -414,7 +416,7 @@ export function quantize(image: PixelImage, options: QuantizeOptions): PixelArtR
     const [qr, qg, qb] = fromBgr555(key)
     let best = 0, bestD = Infinity
     palette.forEach((c, i) => {
-      const d = distance(c, qr, qg, qb)
+      const d = colourDistance(c, qr, qg, qb)
       if (d < bestD) { bestD = d; best = i }
     })
     nearestCache.set(key, best)

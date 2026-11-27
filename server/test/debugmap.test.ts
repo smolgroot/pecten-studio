@@ -141,8 +141,8 @@ describe.skipIf(!ready)('the debug map a build writes', () => {
         expect(start.rows[0]!.kind).toBe('player')
         // The start room and the room touching it, shaft, are active. Entities are
         // numbered room after room, by room id. The player start leaves the table on the
-        // first frame; everything else is listed where it was placed (coins and diamonds
-        // do not move).
+        // first frame; everything else is listed where it was placed. Coins stay put;
+        // diamonds float up to 3 pixels above it (the game's own bob behaviour).
         const world = JSON.parse(readFileSync(file('studio/world.json'), 'utf8'))
         const placed = ['entry', 'shaft'].flatMap((id) => {
           const room = JSON.parse(readFileSync(file(`studio/rooms/${id}.json`), 'utf8'))
@@ -151,8 +151,14 @@ describe.skipIf(!ready)('the debug map a build writes', () => {
         }).map((e, index) => ({ ...e, index })).filter((e) => e.type !== 'player-start')
         const entities = start.rows.slice(1) as LiveEntityRow[]
         expect(entities.map((e) => [e.index, e.type, e.room])).toEqual(placed.map((e) => [e.index, e.type, e.room]))
-        for (const e of placed.filter((e) => e.type === 'coin' || e.type === 'diamond')) {
+        for (const e of placed.filter((e) => e.type === 'coin')) {
           expect(entities.find((row) => row.index === e.index)).toMatchObject({ x: e.x, y: e.y })
+        }
+        for (const e of placed.filter((e) => e.type === 'diamond')) {
+          const row = entities.find((row) => row.index === e.index)!
+          expect(row.x).toBe(e.x)
+          expect(e.y - row.y).toBeGreaterThanOrEqual(0)
+          expect(e.y - row.y).toBeLessThanOrEqual(3)
         }
         const sentry = (rows: typeof start.rows) => rows.find((r) => r.kind === 'entity' && r.type === 'sentry-bot') as LiveEntityRow
         expect(sentry(start.rows).properties.map((p) => p.name)).toContain('patrol')
@@ -165,6 +171,9 @@ describe.skipIf(!ready)('the debug map a build writes', () => {
         if (after.state !== 'running') throw new Error('expected a running game')
         expect(after.frame - start.frame).toBe(60)
         expect(after.rows[0]!.x).toBeGreaterThan(start.rows[0]!.x)
+        // The diamond in view has floated meanwhile: bob runs in the game's loop.
+        const diamondY = (rows: typeof start.rows) => rows.filter((r) => r.kind === 'entity' && r.type === 'diamond' && r.room === 'entry').map((r) => (r as LiveEntityRow).y)
+        expect(diamondY(after.rows)).not.toEqual(diamondY(start.rows))
         expect(sentry(after.rows).x).not.toBe(sentry(start.rows).x)
       } finally {
         emulator.free()

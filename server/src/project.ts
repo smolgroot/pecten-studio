@@ -3,7 +3,7 @@ import { existsSync, realpathSync } from 'node:fs'
 import { mkdir, readFile, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { AGENTS_FILE, SKILL_FILE, agentsGuide, claudeSkill, mcpServerEntry } from './agents.ts'
-import { AssetPath, Id, MULTI_DOCS, SINGLE_DOCS, STUDIO_DIR, artKey, artLookup, backgroundCost, docPath, newProject, schemaFor, tilesetCost, validateProject } from '@pecten-studio/core'
+import { AssetPath, GAME_BEHAVIOURS_FILE, GameBehaviours, Id, MULTI_DOCS, SINGLE_DOCS, STUDIO_DIR, artKey, artLookup, backgroundCost, docPath, newProject, schemaFor, tilesetCost, validateProject } from '@pecten-studio/core'
 import type { ArtCosts, ArtResult, ArtUse, DocKind, Documents, MultiKind, Problem, SingleKind } from '@pecten-studio/core'
 import { PNG } from 'pngjs'
 
@@ -129,6 +129,8 @@ export class ProjectFolder {
       const doc = await read(kind)
       if (doc !== undefined) Object.assign(docs, { [kind]: doc })
     }
+    const behaviours = await this.gameBehaviours(problems)
+    if (behaviours) docs.behaviours = behaviours
     for (const kind of Object.keys(MULTI_DOCS) as MultiKind[]) {
       const dir = this.resolve(`${STUDIO_DIR}/${kind}s`)
       const names = existsSync(dir) ? (await readdir(dir)).filter((n) => n.endsWith('.json')).sort() : []
@@ -154,6 +156,30 @@ export class ProjectFolder {
     const art = await this.artCosts(docs)
     problems.push(...validateProject(docs, exists, artLookup(art)))
     return { folder: path.basename(this.root), initialised, docs, problems, assets, art }
+  }
+
+  /** The game's own behaviours, which its build writes; none until a build of a game that has some. */
+  private async gameBehaviours(problems: Problem[]): Promise<GameBehaviours | undefined> {
+    const file = GAME_BEHAVIOURS_FILE
+    let text: string
+    try {
+      text = await readFile(this.resolve(file), 'utf8')
+    } catch {
+      return undefined
+    }
+    let json: unknown
+    try {
+      json = JSON.parse(text)
+    } catch (error) {
+      problems.push({ severity: 'error', file, message: `not valid JSON: ${(error as Error).message}; build the game to write it again` })
+      return undefined
+    }
+    const parsed = GameBehaviours.safeParse(json)
+    if (parsed.success) return parsed.data
+    for (const issue of parsed.error.issues) {
+      problems.push({ severity: 'error', file, message: `${issue.path.join('.') || 'document'}: ${issue.message}; build the game to write it again` })
+    }
+    return undefined
   }
 
   private async listAssets(): Promise<AssetFile[]> {

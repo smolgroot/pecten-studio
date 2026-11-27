@@ -27,6 +27,12 @@ export const TOOLS: readonly ToolInfo[] = [
     description: 'Turns a picture into pixel art at 16, 32, 64 px or any size, fits it to a GBA palette and adds dark strokes around shapes.',
     tags: ['Sprites', 'Images'],
   },
+  {
+    id: 'bg-pixelizer',
+    name: 'Background pixelizer',
+    description: 'Turns a painting, a render or a photo into a room background: framed to the screen or a background size, its colours fitted tile by tile to the GBA’s 16 palettes.',
+    tags: ['Backgrounds', 'Images'],
+  },
 ]
 
 export const toolName = (id: string): string => TOOLS.find((t) => t.id === id)?.name ?? id

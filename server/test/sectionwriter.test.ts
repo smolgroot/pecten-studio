@@ -1,8 +1,8 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { Audio, Project, Room, Sprite, Tileset, World, needsBuild, readSection, writeSection } from '@pecten-studio/core'
+import { Audio, GameBehaviours, Project, Room, Sprite, Tileset, World, needsBuild, readSection, writeSection } from '@pecten-studio/core'
 import type { Documents } from '@pecten-studio/core'
 
 const REPO = fileURLToPath(new URL('../..', import.meta.url))
@@ -25,6 +25,8 @@ function load(folder: string): Documents {
     tilesets: all('tilesets', (v) => Tileset.parse(v)),
     sprites: all('sprites', (v) => Sprite.parse(v)),
     rooms: all('rooms', (v) => Room.parse(v)),
+    // The fixture game's own behaviour, as its build wrote it.
+    ...(existsSync(path.join(folder, 'studio/behaviours.json')) ? { behaviours: GameBehaviours.parse(json('behaviours.json')) } : {}),
   }
 }
 
@@ -60,6 +62,16 @@ describe('the data section', () => {
     expect(written.used).toBe(section.used)
     const firstDifference = written.bytes.findIndex((byte, i) => byte !== expected[i])
     expect(firstDifference, `first different byte at ${firstDifference}`).toBe(-1)
+  })
+
+  it('writes a game behaviour where codegen does, from studio/behaviours.json', () => {
+    // The fixture's sign has the game's glow after two of the runtime's behaviours.
+    const docs = load(FIXTURE)
+    expect(docs.behaviours?.behaviours.map((b) => b.id)).toEqual(['glow'])
+    const { behaviours: _, ...without } = docs
+    const written = writeSection(without, section.manifest, section.capacity)
+    // Without the file, the studio cannot place glow's properties: the sign's own differ.
+    expect('problems' in written || written.bytes.some((byte, i) => byte !== expected[i])).toBe(true)
   })
 
   it('writes edits to data, and refuses data past the capacity', () => {

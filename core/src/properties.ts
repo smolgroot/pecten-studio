@@ -4,7 +4,8 @@
 // validation and the MCP tool share these, so they say the same things. A placed entity
 // stores a value only where it differs from the type's (US-014: `prefab.ts`). See
 // design/US-016.md.
-import { behaviourFields } from './behaviours.ts'
+import { BEHAVIOURS, behaviourFields } from './behaviours.ts'
+import type { Behaviours } from './behaviours.ts'
 import { I32_MAX, I32_MIN, Id } from './schema.ts'
 import type { EntityType, PropertyDef, Room } from './schema.ts'
 
@@ -167,22 +168,22 @@ export function withLimits(def: PropertyDef, min: number | undefined, max: numbe
 const SNAKE = /^[a-z][a-z0-9_]*$/
 
 /** The names a type's behaviours already use for their properties. */
-function behaviourNames(type: EntityType): string[] {
-  return type.behaviours.flatMap((b) => behaviourFields(b.id).map((f) => f.name))
+function behaviourNames(type: EntityType, catalogue: Behaviours): string[] {
+  return type.behaviours.flatMap((b) => behaviourFields(b.id, catalogue).map((f) => f.name))
 }
 
 /** Why `next` cannot be the name of the property at `index`, in the author's terms; null if it can. */
-export function propertyNameProblem(type: EntityType, index: number, next: string): string | null {
+export function propertyNameProblem(type: EntityType, index: number, next: string, catalogue: Behaviours = BEHAVIOURS): string | null {
   if (!SNAKE.test(next)) return 'A name is lowercase letters, digits and _, starting with a letter: it becomes a field in the game\'s code.'
   if (type.props.some((p, i) => i !== index && p.name === next)) return `${type.name} already has a property "${next}".`
-  const behaviour = type.behaviours.find((b) => behaviourFields(b.id).some((f) => f.name === next))
+  const behaviour = type.behaviours.find((b) => behaviourFields(b.id, catalogue).some((f) => f.name === next))
   if (behaviour) return `"${next}" is a property of the ${behaviour.id} behaviour, which ${type.name} has.`
   return null
 }
 
 /** A new property for the end of a type's list: an integer with a free name and a default of 0. */
-export function newProperty(type: EntityType): PropertyDef {
-  const taken = new Set([...type.props.map((p) => p.name), ...behaviourNames(type)])
+export function newProperty(type: EntityType, catalogue: Behaviours = BEHAVIOURS): PropertyDef {
+  const taken = new Set([...type.props.map((p) => p.name), ...behaviourNames(type, catalogue)])
   let name = 'property'
   for (let n = 2; taken.has(name); n++) name = `property_${n}`
   return { name, type: 'int', default: 0 }

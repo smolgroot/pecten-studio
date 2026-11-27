@@ -18,6 +18,11 @@
 //! where it entered the room. A new enemy or pickup that does these things is a new
 //! entity type in the studio with a sprite and behaviours; nothing here changes.
 //!
+//! Diamonds also float up and down: `bob` is a behaviour of this game's own, in
+//! `bob.rs`, declared in `declarations.rs` so the studio offers it like the runtime's.
+//! The runtime runs only its library, so the game runs `bob` before an entity's other
+//! behaviours.
+//!
 //! Sound effects are the project's audio list, played by id: `jump`, `coin`, `diamond`
 //! and `damage`.
 //!
@@ -36,6 +41,9 @@ use pecten_studio_rt::{
     gfx::{AnimPlayer, WorldView},
     physics::{Body, PhysicsMode, PlatformerController, PlatformerInput, TopDownController},
 };
+
+mod bob;
+mod declarations;
 
 pecten_studio_rt::include_data!();
 pecten_studio_rt::include_gfx!();
@@ -151,6 +159,7 @@ fn main(mut gba: agb::Gba) -> ! {
 
     // Rooms, entities and physics, read from the ROM's data section.
     let mut world = data::world();
+    let mut bobbing = bob::Types::of(&world);
     let mut physics = world.physics();
 
     // The hero lives in world pixels; `room` is the one its middle is in.
@@ -195,6 +204,7 @@ fn main(mut gba: agb::Gba) -> ! {
         // is not read again, even by the view.
         if let Some(changes) = live.poll() {
             world = data::world();
+            bobbing = bob::Types::of(&world);
             physics = world.physics();
             top_down = physics.mode == PhysicsMode::TopDown;
             let (x, y) = focus(&body);
@@ -313,6 +323,8 @@ fn main(mut gba: agb::Gba) -> ! {
                     entity.actor.alive = false;
                     Dispatch::Handled
                 } else {
+                    // The game's own behaviours, for the types that list them.
+                    bob::update(&bobbing, entity, &world, &cx);
                     Dispatch::Behaviours
                 }
             },

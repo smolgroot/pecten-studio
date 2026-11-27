@@ -5,7 +5,7 @@
 // layout of runtime/src/data/layout.rs and the writer of runtime/src/data/write.rs.
 // The two must give the same bytes: core/test/datasection.test.ts checks this one
 // against codegen/fixture/expected/studio_data.bin, which codegen's tests check too.
-import { behaviourPositions, behaviourValues } from './behaviours.ts'
+import { behaviourCatalogue, behaviourPositions, behaviourValues } from './behaviours.ts'
 import { dimFlags } from './dim.ts'
 import { propertyMisfit } from './properties.ts'
 import { entityNumbers, refProblems } from './refs.ts'
@@ -460,7 +460,7 @@ export function writeSection(docs: Documents, compiled: Manifest, capacity: numb
       }
       const defs = types[kind]!.props
       // Its behaviours' properties come after the type's own, as codegen writes them.
-      const behaviourProps = behaviourValues(types[kind]!, entity.props)
+      const behaviourProps = behaviourValues(types[kind]!, entity.props, behaviourCatalogue(docs))
       if (!behaviourProps) {
         problems.push(`${file}: entity ${n} (${entity.type}) has a behaviour property with no value or a value that does not fit; see the Problems panel`)
         return
@@ -567,7 +567,7 @@ export function writeSection(docs: Documents, compiled: Manifest, capacity: numb
   parts[S_STRINGS]!.bytes = strings.bytes
 
   // Each type's behaviours, and where their properties start among its entities'.
-  const positions = types.map(behaviourPositions)
+  const positions = types.map((type) => behaviourPositions(type, behaviourCatalogue(docs)))
   const behaviours = parts[S_BEHAVIOURS]!
   behaviours.u16(types.length & 0xffff, types.length >>> 16)
   let first = 0

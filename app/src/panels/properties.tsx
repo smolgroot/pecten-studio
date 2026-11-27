@@ -20,6 +20,7 @@ import type { EntityType, PropertyDef } from '@pecten-studio/core'
 import { useState } from 'react'
 import { Checkbox, NumberInput, OptionalNumberInput, SelectInput, TextInput } from '../fields.tsx'
 import { useStudio } from '../store.ts'
+import { useBehaviours } from './behaviours.tsx'
 
 /** A smallest or largest value: empty for none, else a whole number that fits in 32 bits. */
 const parseLimit = (text: string): { ok: true; value: number | undefined } | { ok: false; problem: string } => {
@@ -45,6 +46,7 @@ const where = (type: EntityType, m: { roomName: string; entity: number }) => `${
 export function TypeProperties({ type }: { type: EntityType }) {
   const project = useStudio((s) => s.bundle?.docs.project)
   const rooms = useStudio((s) => s.bundle?.docs.rooms)
+  const catalogue = useBehaviours()
   const commit = useStudio((s) => s.commit)
   const commitGroup = useStudio((s) => s.commitGroup)
   const [question, setQuestion] = useState<Question | null>(null)
@@ -99,7 +101,7 @@ export function TypeProperties({ type }: { type: EntityType }) {
 
   const rename = (index: number, next: string) => {
     const from = type.props[index]!.name
-    const text = propertyNameProblem(type, index, next)
+    const text = propertyNameProblem(type, index, next, catalogue)
     if (text) return refused(index, text)
     setProblem(null)
     const change = renameProperty(project, rooms, type.id, from, next)
@@ -200,7 +202,7 @@ export function TypeProperties({ type }: { type: EntityType }) {
         </Box>
       )}
       <Box sx={{ px: 1, pb: 1 }}>
-        <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={() => setProps([...type.props, newProperty(type)])}>Add property</Button>
+        <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={() => setProps([...type.props, newProperty(type, catalogue)])}>Add property</Button>
       </Box>
       {question && (
         <Dialog open onClose={close} fullWidth maxWidth="sm" aria-label={question.title}>

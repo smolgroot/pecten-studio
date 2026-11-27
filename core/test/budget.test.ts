@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Room, Sprite, Tileset, budgetProblems, budgetState, imageBudget, rleEncode, roomBudget, validateProject } from '../src/index.ts'
+import { Room, Sprite, Tileset, budgetProblems, budgetState, canAddBackground, defaultSlot, imageBudget, rleEncode, roomBudget, roomBudgetWith, roomSpace, slotParallax, validateProject, withBackground } from '../src/index.ts'
 import type { ArtCost, ArtResult, Documents } from '../src/index.ts'
 
 // A project of one tileset of `tiles` tiles in `palettes` palettes, and rooms on it.
@@ -127,5 +127,48 @@ describe('an image being painted', () => {
   it('shows an image no room uses as a tileset would count it', () => {
     const { docs } = project({}, {})
     expect(imageBudget(docs, art, 'assets/new.png', painted(2))).toEqual({ own: { tiles: 2, palettes: 1 }, as: 'tileset', worst: null })
+  })
+})
+
+describe('a picture counted with a room before it is saved', () => {
+  const art: Record<string, ArtCost> = { 'assets/t.png': { tiles: 40, palettes: 3 }, 'assets/a.png': { tiles: 300, palettes: 4 }, 'assets/b.png': { tiles: 200, palettes: 2 } }
+  const picture: ArtCost = { tiles: 500, palettes: 5 }
+
+  it('adds to the tileset and the other background, as the room budget counts them', () => {
+    const { docs, art: lookup } = project({ one: { layers: [layer([1, 2, 3])], backgrounds: [sky('assets/a.png')] } }, art)
+    expect(roomBudgetWith(docs, 'one', lookup, picture, 'add')).toMatchObject({ tiles: 3 + 300 + 500, palettes: 3 + 4 + 5, pictureTiles: 800 })
+    // In place of the one background, only the tileset is left beside it.
+    expect(roomBudgetWith(docs, 'one', lookup, picture, 0)).toMatchObject({ tiles: 3 + 500, palettes: 3 + 5 })
+    // The documents are not changed.
+    expect(docs.rooms.one!.backgrounds).toHaveLength(1)
+  })
+
+  it('says how many tiles and palettes are left for the picture', () => {
+    const { docs, art: lookup } = project({ one: { layers: [layer([1, 2, 3])], backgrounds: [sky('assets/a.png')] }, two: { layers: [layer([4, 5])] } }, art)
+    // Every room on the tileset shares its tiles: 1 to 5 are used.
+    expect(roomSpace(docs, 'one', lookup, 'add')).toEqual({ tiles: 1024 - 5 - 300, palettes: 16 - 3 - 4 })
+    expect(roomSpace(docs, 'one', lookup, 0)).toEqual({ tiles: 1024 - 5, palettes: 16 - 3 })
+    expect(roomSpace(docs, 'missing', lookup, 'add')).toBeNull()
+  })
+
+  it('puts a picture in a free slot or in place of one, keeping the GBA\'s four layers', () => {
+    const { docs } = project({
+      empty: { layers: [layer([1])] },
+      one: { layers: [layer([1])], backgrounds: [sky('assets/a.png')] },
+      full: { layers: [layer([1]), layer([1]), layer([1])], backgrounds: [sky('assets/a.png')] },
+    }, art)
+    const { empty, one, full } = docs.rooms as Record<string, Room>
+    expect(canAddBackground(empty!)).toBe(true)
+    expect(canAddBackground(full!)).toBe(false)
+    expect(defaultSlot(one!)).toBe('add')
+    expect(defaultSlot(full!)).toBe(0)
+    expect(slotParallax(empty!, 'add')).toEqual({ x: 25, y: 0 })
+    expect(slotParallax(one!, 'add')).toEqual({ x: 50, y: 0 })
+    expect(slotParallax(one!, 0)).toEqual({ x: 50, y: 0 })
+    expect(withBackground(one!, 'assets/new.png', 'add', { x: 40, y: 10 }).backgrounds).toEqual([sky('assets/a.png'), { image: 'assets/new.png', parallax: { x: 40, y: 10 } }])
+    expect(withBackground(full!, 'assets/new.png', 0, { x: 30, y: 0 }).backgrounds).toEqual([{ image: 'assets/new.png', parallax: { x: 30, y: 0 } }])
+    // A slot the room cannot take leaves it as it was.
+    expect(withBackground(full!, 'assets/new.png', 'add', { x: 30, y: 0 })).toBe(full)
+    expect(withBackground(empty!, 'assets/new.png', 1, { x: 30, y: 0 })).toBe(empty)
   })
 })

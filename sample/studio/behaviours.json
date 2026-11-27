@@ -1,0 +1,35 @@
+{
+  "$comment": "Written by the game's build from src/declarations.rs. Do not edit: change the declarations and build.",
+  "behaviours": [
+    {
+      "id": "bob",
+      "number": 32768,
+      "order": [
+        "bob_height",
+        "bob_period"
+      ],
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "bob_height": {
+            "default": 3,
+            "description": "How far it rises, in pixels",
+            "maximum": 32,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "bob_period": {
+            "default": 90,
+            "description": "Frames for one rise and fall",
+            "maximum": 1200,
+            "minimum": 2,
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "summary": "Floats up and down around where it was placed."
+    }
+  ]
+}

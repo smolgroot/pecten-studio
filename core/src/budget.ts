@@ -4,8 +4,8 @@
 // codegen/fixture/budget.json.
 import { toBgr555 } from './gba.ts'
 import { rleDecode, rleLength } from './rle.ts'
-import { SCREEN, docPath } from './schema.ts'
-import type { Room } from './schema.ts'
+import { MAX_BACKGROUNDS, MAX_SCREEN_LAYERS, SCREEN, docPath } from './schema.ts'
+import type { Background, Room } from './schema.ts'
 import type { Documents, Problem } from './validate.ts'
 
 /** Tiles one background can address, and all that video memory holds at once. */
@@ -182,6 +182,59 @@ export function roomBudget(docs: Documents, roomId: string, art: ArtLookup): Roo
   const pictureTiles = pictures.reduce((sum, c) => sum + c.tiles, 0)
   const picturePalettes = pictures.reduce((sum, c) => sum + c.palettes, 0)
   return { tiles: tilesetTiles + pictureTiles, palettes: tilesetPalettes + picturePalettes, tilesetTiles, tilesetPalettes, pictureTiles, picturePalettes }
+}
+
+/** Where a picture goes in a room: added in front of its backgrounds, or in place of one (by index, back to front). */
+export type BackgroundSlot = 'add' | number
+
+/** Whether a room has a free background: at most {@link MAX_BACKGROUNDS}, and with the tile layers at most {@link MAX_SCREEN_LAYERS}. */
+export function canAddBackground(room: Room): boolean {
+  const count = room.backgrounds?.length ?? 0
+  return count < MAX_BACKGROUNDS && room.layers.length + count < MAX_SCREEN_LAYERS
+}
+
+/** The slot a picture goes in by default: a free one, else in place of the front background. */
+export function defaultSlot(room: Room): BackgroundSlot {
+  return canAddBackground(room) ? 'add' : Math.max(0, (room.backgrounds?.length ?? 1) - 1)
+}
+
+/** The parallax a picture gets in a slot: the replaced background's, or a quarter of the camera's speed behind and a half in front. */
+export function slotParallax(room: Room, slot: BackgroundSlot): Background['parallax'] {
+  const backgrounds = room.backgrounds ?? []
+  if (slot !== 'add' && backgrounds[slot]) return backgrounds[slot]!.parallax
+  return { x: backgrounds.length ? 50 : 25, y: 0 }
+}
+
+/** The room with `image` as a background in `slot`. A slot the room cannot take leaves it as it was. */
+export function withBackground(room: Room, image: string, slot: BackgroundSlot, parallax: Background['parallax']): Room {
+  const backgrounds = room.backgrounds ?? []
+  if (slot === 'add') return canAddBackground(room) ? { ...room, backgrounds: [...backgrounds, { image, parallax }] } : room
+  if (!backgrounds[slot]) return room
+  return { ...room, backgrounds: backgrounds.map((b, i) => (i === slot ? { ...b, image, parallax } : b)) }
+}
+
+/** Stands in for a picture not saved yet, so the room budget can count it. */
+const UNSAVED = '\u0000unsaved.png'
+
+/** A room's budget with a picture of `cost`, not saved yet, in `slot`: counted as {@link roomBudget} counts it. */
+export function roomBudgetWith(docs: Documents, roomId: string, art: ArtLookup, cost: ArtCost, slot: BackgroundSlot): RoomBudget | null {
+  const room = docs.rooms[roomId]
+  if (!room) return null
+  const placed = withBackground(room, UNSAVED, slot, slotParallax(room, slot))
+  const lookup: ArtLookup = (path, as) => (path === UNSAVED && as === 'background' ? cost : art(path, as))
+  return roomBudget({ ...docs, rooms: { ...docs.rooms, [roomId]: placed } }, roomId, lookup)
+}
+
+/**
+ * The tiles and palettes a picture in `slot` may use in a room before the room goes over
+ * a limit: what video memory holds, less the tiles of every room on its tileset, the
+ * tileset's palettes and the other background's. At least 1 of each. `null` for a
+ * missing room or tileset.
+ */
+export function roomSpace(docs: Documents, roomId: string, art: ArtLookup, slot: BackgroundSlot): ArtCost | null {
+  const others = roomBudgetWith(docs, roomId, art, { tiles: 0, palettes: 0 }, slot)
+  if (!others) return null
+  return { tiles: Math.max(1, MAX_BG_TILES - others.tiles), palettes: Math.max(1, BG_PALETTES - others.palettes) }
 }
 
 /** The problems a build would stop on over tiles and palettes, on the tileset or room they are about, in the build's words. */

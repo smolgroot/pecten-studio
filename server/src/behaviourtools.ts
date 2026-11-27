@@ -1,9 +1,10 @@
-// MCP tools that give entity types their behaviours from the runtime's library. The
-// description lists every behaviour with its properties, from core/src/behaviourschema.ts,
-// so an agent can fill them in without guessing.
+// MCP tools that give entity types their behaviours: the runtime's library and the
+// game's own. The description lists the library's with their properties, from
+// core/src/behaviourschema.ts, so an agent can fill them in without guessing. The game's
+// change with each build, so they are in studio/behaviours.json and in the answers.
 import { z } from 'zod'
-import { BEHAVIOURS, Id, behaviourDeclaration, behaviourFields, withBehaviour, withoutBehaviour } from '@pecten-studio/core'
-import type { EntityType, Project } from '@pecten-studio/core'
+import { BEHAVIOURS, Id, behaviourCatalogue, behaviourDeclaration, behaviourFields, withBehaviour, withoutBehaviour } from '@pecten-studio/core'
+import type { Behaviours, EntityType, Project } from '@pecten-studio/core'
 import { HttpError } from './project.ts'
 import { documents, saveAndReport, tool } from './toolkit.ts'
 import type { Tool, ToolContext } from './tools.ts'
@@ -22,13 +23,13 @@ function behaviourList(): string {
 const names = (list: readonly { id: string }[]) => list.map((x) => x.id).join(', ') || 'none'
 
 /** The project and the entity type named, or an error that says which types there are. */
-async function typeOf(context: ToolContext, id: string): Promise<{ project: Project; type: EntityType }> {
+async function typeOf(context: ToolContext, id: string): Promise<{ project: Project; type: EntityType; catalogue: Behaviours }> {
   const { docs } = await documents(context)
   const project = docs.project
   if (!project) throw new HttpError(409, 'studio/project.json is missing or has errors')
   const type = project.entityTypes.find((t) => t.id === id)
   if (!type) throw new HttpError(404, `there is no entity type "${id}"; the types are ${names(project.entityTypes)}`)
-  return { project, type }
+  return { project, type, catalogue: behaviourCatalogue(docs) }
 }
 
 function saveType(context: ToolContext, project: Project, type: EntityType, done: string) {
@@ -38,7 +39,7 @@ function saveType(context: ToolContext, project: Project, type: EntityType, done
 export const BEHAVIOUR_TOOLS: Tool[] = [
   tool(
     'entity_type_add_behaviour',
-    `Gives an entity type a behaviour from the runtime's library, with the type's values for its properties; or, if the type has it, changes those values. Left-out properties take the default; placed entities can override one with a property of the same name (entity_update). The game runs a type's behaviours in their order: a new one goes last, or before the one named in "before". The behaviours:\n${behaviourList()}`,
+    `Gives an entity type a behaviour from the runtime's library or one of the game's own (listed in studio/behaviours.json, which the game's build writes from its src/declarations.rs), with the type's values for its properties; or, if the type has it, changes those values. Left-out properties take the default; placed entities can override one with a property of the same name (entity_update). The game runs a type's behaviours in their order: a new one goes last, or before the one named in "before". The behaviours:\n${behaviourList()}`,
     z.object({
       type: Id.describe('The entity type'),
       behaviour: z.string().describe('A behaviour id from the list'),
@@ -46,8 +47,11 @@ export const BEHAVIOUR_TOOLS: Tool[] = [
       before: z.string().optional().describe('A behaviour the type has, to put this one ahead of'),
     }),
     async ({ type: id, behaviour, props, before }, context) => {
-      const { project, type } = await typeOf(context, id)
-      if (!behaviourDeclaration(behaviour)) throw new HttpError(400, `there is no behaviour "${behaviour}"; the behaviours are ${names(BEHAVIOURS)}`)
+      const { project, type, catalogue } = await typeOf(context, id)
+      if (!behaviourDeclaration(behaviour, catalogue)) {
+        const game = catalogue === BEHAVIOURS ? '; a behaviour of the game\'s own is known once the game is built' : ''
+        throw new HttpError(400, `there is no behaviour "${behaviour}"; the behaviours are ${names(catalogue)}${game}`)
+      }
       if (before !== undefined && !type.behaviours.some((b) => b.id === before)) {
         throw new HttpError(400, `entity type "${id}" has no behaviour "${before}" to go before; it has ${names(type.behaviours)}`)
       }
@@ -62,10 +66,10 @@ export const BEHAVIOUR_TOOLS: Tool[] = [
     'Takes a behaviour away from an entity type. Placed entities keep any values they set for its properties; the answer says how many, and the project then warns about them.',
     z.object({ type: Id, behaviour: z.string() }),
     async ({ type: id, behaviour }, context) => {
-      const { project, type } = await typeOf(context, id)
+      const { project, type, catalogue } = await typeOf(context, id)
       if (!type.behaviours.some((b) => b.id === behaviour)) throw new HttpError(404, `entity type "${id}" has no behaviour "${behaviour}"; it has ${names(type.behaviours)}`)
       const { docs } = await documents(context)
-      const props = behaviourFields(behaviour).map((f) => f.name)
+      const props = behaviourFields(behaviour, catalogue).map((f) => f.name)
       const setting = Object.values(docs.rooms)
         .flatMap((room) => room.entities)
         .filter((e) => e.type === id && Object.keys(e.props).some((name) => props.includes(name))).length

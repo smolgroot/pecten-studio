@@ -3,8 +3,8 @@
 // nothing is read or written outside the game folder.
 import { readFile } from 'node:fs/promises'
 import { z } from 'zod'
-import { BEHAVIOURS, Background, FORMAT_VERSION, Id, MAX_BACKGROUNDS, MAX_DIM, MULTI_DOCS, PropertyDef, SCREEN, SINGLE_DOCS, SPRITE_SIZES, TILE, docPath, emptyRoom, newMisfits, overriddenProps, pointersTo, propertyUsage, redundantProps, resizeRoom, rleEncode, slugify, uniqueId } from '@pecten-studio/core'
-import type { Documents, EntityType, Room } from '@pecten-studio/core'
+import { BEHAVIOURS, Background, FORMAT_VERSION, GameBehaviours, behaviourCatalogue, Id, MAX_BACKGROUNDS, MAX_DIM, MULTI_DOCS, PropertyDef, SCREEN, SINGLE_DOCS, SPRITE_SIZES, TILE, docPath, emptyRoom, newMisfits, overriddenProps, pointersTo, propertyUsage, redundantProps, resizeRoom, rleEncode, slugify, uniqueId } from '@pecten-studio/core'
+import type { Behaviours, Documents, EntityType, Room } from '@pecten-studio/core'
 import type { Builder } from './build.ts'
 import { KEY_BITS, runRom } from './emulator.ts'
 import { describePatch, patchRom, romStatus, staleNote } from './patch.ts'
@@ -96,10 +96,10 @@ function checkRect(cols: number, rows: number, x: number, y: number, width: numb
 }
 
 /** An entity's props without the values its type already gives, and a line naming the ones left out ("" if none). */
-function overrides(type: EntityType, props: Record<string, number | boolean | string>): { props: Record<string, number | boolean | string>; note: string } {
-  const dropped = redundantProps(type, props)
+function overrides(type: EntityType, props: Record<string, number | boolean | string>, catalogue: Behaviours): { props: Record<string, number | boolean | string>; note: string } {
+  const dropped = redundantProps(type, props, catalogue)
   const noun = dropped.length === 1 ? 'value' : 'values'
-  return { props: overriddenProps(type, props), note: dropped.length ? ` Left out ${dropped.length} ${noun} that ${type.name} already has (${dropped.join(', ')}): the entity follows the type.` : '' }
+  return { props: overriddenProps(type, props, catalogue), note: dropped.length ? ` Left out ${dropped.length} ${noun} that ${type.name} already has (${dropped.join(', ')}): the entity follows the type.` : '' }
 }
 
 /** What the entity tools say about references (US-017). */
@@ -310,7 +310,7 @@ export const TOOLS: Tool[] = [
       const room = roomOf(docs, id)
       if (!docs.project?.entityTypes.some((t) => t.id === type)) throw new HttpError(400, `no entity type "${type}"; types are: ${docs.project?.entityTypes.map((t) => t.id).join(', ') || 'none'}`)
       checkEntityId(docs, entityId, null)
-      const own = overrides(docs.project?.entityTypes.find((t) => t.id === type)!, props)
+      const own = overrides(docs.project?.entityTypes.find((t) => t.id === type)!, props, behaviourCatalogue(docs))
       return saveAndReport(context, 'room', id, { ...room, entities: [...room.entities, { type, ...(entityId ? { id: entityId } : {}), x, y, props: own.props }] }, `Added entity ${room.entities.length} (${type}) to ${id}.${own.note}`)
     },
   ),
@@ -328,7 +328,7 @@ export const TOOLS: Tool[] = [
       const merged = { ...entity, ...Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined)) }
       // Against the type the entity has now, so a change of type keeps only what differs from the new one.
       const type = docs.project?.entityTypes.find((t) => t.id === merged.type)
-      const own = type ? overrides(type, merged.props) : { props: merged.props, note: '' }
+      const own = type ? overrides(type, merged.props, behaviourCatalogue(docs)) : { props: merged.props, note: '' }
       return saveAndReport(context, 'room', id, { ...room, entities: room.entities.map((e, i) => (i === index ? { ...merged, props: own.props } : e)) }, `Updated entity ${index} of ${id}.${own.note}`)
     },
   ),
@@ -670,9 +670,11 @@ export const TOOLS: Tool[] = [
 
 /**
  * JSON Schema of every document kind, for editors and agents that want the format itself,
- * and under `behaviours` the properties of each behaviour an entity type can list.
+ * and under `behaviours` the properties of each behaviour of the runtime an entity type
+ * can list. A game's own are in its `studio/behaviours.json`, whose format is
+ * `gameBehaviours`.
  */
 export function documentSchemas(): Record<string, unknown> {
   const documents = Object.entries({ ...SINGLE_DOCS, ...MULTI_DOCS }).map(([kind, schema]) => [kind, z.toJSONSchema(schema, { io: 'input' })])
-  return { ...Object.fromEntries(documents), behaviours: BEHAVIOURS }
+  return { ...Object.fromEntries(documents), gameBehaviours: z.toJSONSchema(GameBehaviours, { io: 'input' }), behaviours: BEHAVIOURS }
 }

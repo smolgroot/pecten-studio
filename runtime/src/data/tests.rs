@@ -77,6 +77,10 @@ fn entities_are_numbered_across_rooms() {
     assert_eq!(world.entity_index(2, 2), 4);
     assert_eq!(world.room(2).entity(2).x, 2);
     assert_eq!(world.room(1).entities().len(), 0);
+    // By its number in the world: what a live entity's index points at.
+    assert_eq!(world.entity_at(4).map(|e| e.x), Some(2));
+    assert_eq!(world.entity_at(1).map(|e| e.x), Some(1));
+    assert!(world.entity_at(5).is_none());
 }
 
 #[test]

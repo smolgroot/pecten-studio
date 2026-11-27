@@ -65,7 +65,8 @@ what ran and what failed; do not mark a story `Done` with failing checks.
 - **The runtime is `no_std` and does not allocate in the frame loop.** `data` and
   `physics` stay free of dependencies so they compile and test on the host.
 - **Authors' files are theirs.** Nothing under a game's `assets/` is created,
-  changed or deleted by the studio except PNGs drawn in the pixel editor. MCP tools
+  changed or deleted by the studio except PNGs drawn in the pixel editor, and PNGs
+  an author saves there from a tool on purpose (asking before replacing a file). MCP tools
   never write under `assets/`. The generator tools put what they draw in `generated/`
   instead, and never replace a file there.
 - **Every write is validated.** New document kinds get a schema, validation that

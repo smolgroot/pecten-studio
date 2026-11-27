@@ -1,12 +1,12 @@
 // Checks across documents: the references and sizes a single schema cannot see.
 import { budgetProblems } from './budget.ts'
 import type { ArtLookup } from './budget.ts'
-import { behaviourEntityProblems, behaviourTypeProblems, isBehaviourProp } from './behaviours.ts'
+import { behaviourCatalogue, behaviourEntityProblems, behaviourTypeProblems, isBehaviourProp } from './behaviours.ts'
 import { propertyAllows, propertyMisfit } from './properties.ts'
 import { refProblems } from './refs.ts'
 import { rleLength } from './rle.ts'
 import { MAX_SCREEN_LAYERS, SCREEN, SPRITE_SIZES, docPath } from './schema.ts'
-import type { Audio, Project, Room, Sprite, Tileset, World } from './schema.ts'
+import type { Audio, GameBehaviours, Project, Room, Sprite, Tileset, World } from './schema.ts'
 
 export interface Problem {
   severity: 'error' | 'warning'
@@ -23,6 +23,8 @@ export interface Documents {
   tilesets: Record<string, Tileset>
   sprites: Record<string, Sprite>
   rooms: Record<string, Room>
+  /** The game's own behaviours, from `studio/behaviours.json`, which its build writes. */
+  behaviours?: GameBehaviours
 }
 
 function duplicates(ids: string[]): string[] {
@@ -44,6 +46,7 @@ export function validateProject(docs: Documents, assetExists: (path: string) => 
   const classes = new Set(project?.collisionClasses.map((c) => c.id))
   const entityTypes = new Map(project?.entityTypes.map((e) => [e.id, e]))
   const tracks = new Set(audio?.tracks.map((t) => t.id))
+  const catalogue = behaviourCatalogue(docs)
 
   if (project) {
     const file = docPath('project')
@@ -59,7 +62,7 @@ export function validateProject(docs: Documents, assetExists: (path: string) => 
         }
       }
     }
-    for (const message of behaviourTypeProblems(project.entityTypes)) add('error', file, message)
+    for (const message of behaviourTypeProblems(project.entityTypes, catalogue)) add('error', file, message)
   }
 
   for (const [id, tileset] of Object.entries(docs.tilesets)) {
@@ -118,7 +121,7 @@ export function validateProject(docs: Documents, assetExists: (path: string) => 
       if (project && !type) add('error', file, `entity ${i} has unknown type "${entity.type}"`)
       if (entity.x >= room.width * SCREEN.width || entity.y >= room.height * SCREEN.height) add('error', file, `entity ${i} (${entity.type}) is outside the room`)
       for (const name of Object.keys(entity.props)) {
-        if (type && !type.props.some((p) => p.name === name) && !isBehaviourProp(type, name)) {
+        if (type && !type.props.some((p) => p.name === name) && !isBehaviourProp(type, name, catalogue)) {
           add('warning', file, `entity ${i} (${entity.type}) has a property "${name}" its type does not define`)
         }
       }
@@ -130,7 +133,7 @@ export function validateProject(docs: Documents, assetExists: (path: string) => 
           if (problem) add('error', file, `entity ${i} (${entity.type}): ${problem}`)
         }
       }
-      if (type) for (const message of behaviourEntityProblems(i, type, entity)) add('error', file, message)
+      if (type) for (const message of behaviourEntityProblems(i, type, entity, catalogue)) add('error', file, message)
     }
     if (room.music && audio && !tracks.has(room.music)) add('error', file, `unknown music track "${room.music}"`)
     if (world && !world.rooms.some((r) => r.room === id)) add('warning', file, 'not placed in the world')

@@ -76,9 +76,9 @@ In the [desktop app](./desktop#coding-agents), each open project has its own end
 | `room_create`, `room_resize`, `room_update`, `world_place` | Make, size and rename rooms, set their tileset, music, backgrounds and darkening, arrange the world map |
 | `entity_add`, `entity_update`, `entity_remove` | Entities in a room, their ids and their references to other entities |
 | `entity_type_set`, `entity_type_remove` | Entity types and their typed properties; `entity_type_set` says which placed values the new properties leave wrong |
-| `entity_type_add_behaviour`, `entity_type_remove_behaviour` | Give an entity type a behaviour or change its values; take one away |
+| `entity_type_add_behaviour`, `entity_type_remove_behaviour` | Give an entity type a behaviour, the runtime's or one of the game's own, or change its values; take one away |
 | `tileset_create`, `tileset_set_collision` | Tilesets from a PNG in the folder; collision classes by tile list or range |
-| `tileset_generate`, `room_generate`, `pixel_art_convert` | The studio's three generators: a whole tileset with its collision, a room laid out on it, a picture converted to GBA colours. Pictures go to `generated/` |
+| `tileset_generate`, `room_generate`, `pixel_art_convert`, `background_convert` | The studio's generators: a whole tileset with its collision, a room laid out on it, a picture converted to GBA colours, a picture made into a room background. Pictures go to `generated/` |
 | `sprite_create`, `sprite_set_animation`, `sprite_remove_animation`, `sprite_set_geometry` | Sprites from a sheet in the folder, their animations, anchor and hitbox |
 | `audio_add` | Add a WAV, XM, MOD or MIDI file in the folder as a sound effect or track |
 | `render_room`, `render_tileset`, `render_sprite` | Pictures: a room (optionally tinted by collision), a tileset or sprite sheet with its grid |
@@ -101,11 +101,11 @@ No tool creates, changes or deletes a file under `assets/`: agents can use the a
 
 ### Behaviours {#behaviours}
 
-`entity_type_add_behaviour` takes a `type`, a `behaviour` id and optional `props`, the type's values for the behaviour's properties. A new behaviour goes last in the order the game runs them, or ahead of the one named in `before`. When the type already has the behaviour, it keeps its place and `props` are merged into its values. The tool's description lists every [behaviour](./making-a-game#the-behaviours) with its properties, ranges and defaults, so an agent does not have to guess them.
+`entity_type_add_behaviour` takes a `type`, a `behaviour` id and optional `props`, the type's values for the behaviour's properties. A new behaviour goes last in the order the game runs them, or ahead of the one named in `before`. When the type already has the behaviour, it keeps its place and `props` are merged into its values. The tool's description lists every one of the runtime's [behaviours](./making-a-game#the-behaviours) with its properties, ranges and defaults, so an agent does not have to guess them. The tools also take the game's [own behaviours](./making-a-game#game-behaviours). Those are not in the description, since they change with each build of the game: read them from `studio/behaviours.json`, which the build writes and the agent never edits.
 
 `entity_type_remove_behaviour` takes a `type` and a `behaviour`. Placed entities keep the values they set for its properties; the answer says how many still do, and `validate` then reports them.
 
-Both answer with the problems left in `project.json`, such as a value out of range. `entity_type_set` keeps the behaviours a type has. A placed entity sets its own value for a behaviour's property through `props` in `entity_add` and `entity_update`, which answer with the problems in its room. `entity_update`'s `props` replace all of the entity's own values, those of its type's properties and of its behaviours, so pass the ones to keep; any equal to the type's are left out, as above. `pecten-studio schema` gives each behaviour's properties under `behaviours`.
+Both answer with the problems left in `project.json`, such as a value out of range. `entity_type_set` keeps the behaviours a type has. A placed entity sets its own value for a behaviour's property through `props` in `entity_add` and `entity_update`, which answer with the problems in its room. `entity_update`'s `props` replace all of the entity's own values, those of its type's properties and of its behaviours, so pass the ones to keep; any equal to the type's are left out, as above. `pecten-studio schema` gives each of the runtime's behaviours' properties under `behaviours`, and the format of `studio/behaviours.json` under `gameBehaviours`.
 
 An agent can make a new enemy this way with no Rust: `sprite_create` from a PNG in the folder, `entity_type_set` with the sprite, `entity_type_add_behaviour` with `patrol` and then `hazard`, `entity_add`, `build`, and `run_rom` to see it walk.
 
@@ -119,7 +119,7 @@ A reference names its target by the target's `id`. `entity_add` and `entity_upda
 
 ### Making a tileset and a room with no art
 
-The three generators are the same ones as in the [Tools](tools.md) gallery. What they draw goes to `generated/tilesets/` or `generated/pixelart/`, never to `assets/`, and a tool never replaces a file there: a name that is taken gets `-2`, `-3` and so on. The author can move a picture they like into `assets/`, or draw over it.
+The generators are the same ones as in the [Tools](tools.md) gallery. What they draw goes to `generated/tilesets/`, `generated/pixelart/` or `generated/backgrounds/`, never to `assets/`, and a tool never replaces a file there: a name that is taken gets `-2`, `-3` and so on. The author can move a picture they like into `assets/`, or draw over it.
 
 An agent can go from an empty project to a room by calls alone:
 
@@ -128,3 +128,11 @@ An agent can go from an empty project to a room by calls alone:
 3. `world_place` to put the room on the map, then `room_paint` and the `entity_` tools to finish it.
 
 `room_generate` works only on a tileset laid out like a generated sheet, and says so when it is not.
+
+### Making a background from a picture
+
+`background_convert` is the [Background pixelizer](./tools#background-pixelizer). It takes a PNG in the game folder (`source`), a `name`, and the pixelizer's options: `width` and `height`, `framing`, `fill_colour`, `pan_x`, `pan_y`, `zoom`, `pixel`, `brightness`, `contrast`, `saturation`, `smoothing`, `palettes`, `colours`, `dither` and `tiles`, the most different tiles. The source is only read.
+
+Give it a `room` to count the picture with that room's tileset and other background. The default tile and palette limits then leave room for the tileset, and the answer gives the room's totals with the picture. Without a room, the limits are 1024 tiles and 8 palettes.
+
+It writes `generated/backgrounds/<name>.png`, never over a file, and answers with the size, the tile and palette counts and a picture. It does not change the room: put the picture in with `room_update`, which sets backgrounds, as the answer says.

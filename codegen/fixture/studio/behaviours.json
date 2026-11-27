@@ -1,0 +1,33 @@
+{
+  "$comment": "Written by the game's build from src/declarations.rs. Do not edit: change the declarations and build.",
+  "behaviours": [
+    {
+      "id": "glow",
+      "number": 32768,
+      "order": [
+        "glow_period",
+        "glow_bright"
+      ],
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "glow_bright": {
+            "default": false,
+            "description": "Whether it glows brightly",
+            "type": "boolean"
+          },
+          "glow_period": {
+            "default": 30,
+            "description": "Frames from one glow to the next",
+            "maximum": 600,
+            "minimum": 2,
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "summary": "Glows on and off."
+    }
+  ]
+}

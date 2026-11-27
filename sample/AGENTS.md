@@ -9,7 +9,7 @@ on [agb](https://agbrs.dev) with the `pecten_studio_rt` runtime.
 | Files | Made by | Rule |
 | --- | --- | --- |
 | `assets/` (PNG, MIDI, SF2, XM, MOD, WAV) | the author, by hand | Read only. Never regenerate, replace, resize or delete. |
-| `generated/` (PNG) | tools, for the agent | Made by `tileset_generate`, `pixel_art_convert`. Tools never replace a file here; the author may. |
+| `generated/` (PNG) | tools, for the agent | Made by `tileset_generate`, `pixel_art_convert`, `background_convert`. Tools never replace a file here; the author may. |
 | `studio/rooms/`, `studio/world.json` | the author, in the studio | Change only what was asked for; leave the rest of a room as it is. |
 | `studio/project.json`, `tilesets/`, `sprites/`, `audio.json` | the author, in the studio | Same. |
 | `src/` | you and the author | The game's rules. |
@@ -114,3 +114,9 @@ entity's `EntityKind` first and answers `Dispatch::Handled` to do its frame in
 the game's own code instead of its behaviours, or `Dispatch::Behaviours`. `event`
 gets what the behaviours report (`Event::Collect`, `Event::Hurt`, ...). Draw from
 `entities.visible(data::view(camera))`: only rooms the camera shows run and are drawn. A type has at most 4 behaviours.
+
+A behaviour of the game's own is declared in `src/declarations.rs`, numbered from
+0x8000 up, and `build.rs` passes the list to `pecten_studio_build::build_with`. The
+build checks the project against it and writes `studio/behaviours.json` (never edit
+it), so the studio offers it like the library's. The runtime does not run it: the game
+does, from `before`, reading its settings through `world.entity_at(entity.index as usize)`.

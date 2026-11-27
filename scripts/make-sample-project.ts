@@ -161,7 +161,7 @@ const sentry: Sprite = {
 project.entityTypes = [
   { id: 'player-start', name: 'Player start', colour: '#3e63dd', sprite: 'hero', props: [], behaviours: [] },
   { id: 'coin', name: 'Coin', colour: '#f5c41e', sprite: 'coin', props: [], behaviours: [{ id: 'collectible', props: { value: 1 } }] },
-  { id: 'diamond', name: 'Diamond', colour: '#46c8f0', sprite: 'diamond', props: [], behaviours: [{ id: 'collectible', props: { value: 5 } }] },
+  { id: 'diamond', name: 'Diamond', colour: '#46c8f0', sprite: 'diamond', props: [], behaviours: [{ id: 'collectible', props: { value: 5 } }, { id: 'bob', props: {} }] },
   {
     id: 'sentry-bot', name: 'Sentry bot', colour: '#e5484d', sprite: 'sentry-bot', props: [],
     behaviours: [{ id: 'patrol', props: { patrol: 32 } }, { id: 'hazard', props: {} }],

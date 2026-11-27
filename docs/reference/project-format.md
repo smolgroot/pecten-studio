@@ -9,6 +9,7 @@ studio/audio.json           music tracks (MIDI + SF2, XM, MOD) and sound effects
 studio/tilesets/<id>.json   a PNG of 8x8 tiles and each tile's collision class
 studio/sprites/<id>.json    a sprite sheet: frame size, anchor, hitbox, animations
 studio/rooms/<id>.json      size in screens, up to 3 tile layers, up to 2 backgrounds, entities, music
+studio/behaviours.json      the game's own behaviours, written by the game's build (optional)
 ```
 
 ## Rules
@@ -22,7 +23,8 @@ studio/rooms/<id>.json      size in screens, up to 3 tile layers, up to 2 backgr
 - An entity is a type, a position in pixels from the room's top-left, and the properties its type defines (integer, boolean, text, one of a list, or another entity). It may have an `id`, which other entities' references name it by (see below). The entity's `props` hold only the values that differ from its type's; a property it does not list has the type's value, so changing the type's default changes every entity that kept it. A stored value equal to the type's is allowed and builds the same. See [Values set on one entity](../guide/rooms#entity-overrides).
 - An entity type's `props` define its own properties, such as `{ "name": "shield", "type": "int", "default": 3, "min": 0, "max": 9 }`. The `name` is lowercase letters, digits and `_`, starting with a letter, and is not the name of a property of one of the type's behaviours. The `type` is `int`, `bool`, `string`, `enum` or `ref`, and the `default` is a value of that type. An `enum` has `options`, at least one, and its default is one of them; no other type has `options`. An `int` may have `min` and `max`, whole numbers that fit in 32 bits (-2147483648 to 2147483647), with `min` not over `max` and the default between them; no other type has them. Left out, an int is any whole number that fits in 32 bits. `min` and `max` were added without a new format version, which is still 1: older projects have neither and load as they were. A studio from before them drops them when it saves the project. A value a placed entity stores must fit its property; the Problems panel reports one that does not as an error in the room, and an int default past 32 bits as an error in `project.json`. The build does not check these values yet, and the game does not know `min` and `max`. The [Entities page](../guide/entities#properties) edits the properties.
 - A `ref` property points at another placed entity, in the same room or another: `{ "name": "opens", "type": "ref", "default": "", "types": ["door"] }`. Its `default` is always `""`, none: each placed entity sets its own. `types`, optional and at least one, are the entity type ids it may point at; left out, it may point at any type. No other type has `types`. A placed entity's value is the `id` of the entity it points at, or `""` for none. An entity's `id` is an id like any other (lowercase letters, digits, `-` and `_`, at most 48) and names one entity in the whole project. The studio gives an entity an id, such as `door-1`, when something first points at it; entities nothing points at have none. The Problems panel and the build report, as errors, a reference to an id no entity has (the entity was deleted, or its id changed), a reference to an entity of a type it may not point at, an id two entities have, and a `types` entry naming a type the project does not have. The game gets a reference as the number of the entity it points at: see [Data section](./data-section#property). `ref`, `types` and `id` were added without a new format version, which is still 1: older projects have none of them and load as they were. A studio from before them cannot open a project with a `ref` property, and drops entity ids when it saves a room. See [References between entities](../guide/rooms#entity-references).
-- An entity type may have `behaviours`: a list of `{ "id": "patrol", "props": { "patrol": 48 } }`, each a behaviour from the runtime's library with the type's values for its properties. Values left out take the behaviour's default. A placed entity overrides one with a property of the same name in its own `props`. An entity has a behaviour only when its type lists it: a property of the type's own with a behaviour's property name, such as `value`, does not give it one. A type has at most 4; more is a problem in the Problems panel and the build, since the game keeps room for 4 on every entity. Left out, the list is empty, so older projects load as they were. The [Entities page](../guide/entities#behaviours) edits them and leaves out a value equal to the default; the [room panel](../guide/rooms#entity-overrides) leaves out an entity's value equal to its type's. See [Behaviours](../guide/making-a-game#behaviours) for the behaviours, their properties and the problems reported.
+- An entity type may have `behaviours`: a list of `{ "id": "patrol", "props": { "patrol": 48 } }`, each a behaviour from the runtime's library, or one of the game's own listed in `studio/behaviours.json`, with the type's values for its properties. Values left out take the behaviour's default. A placed entity overrides one with a property of the same name in its own `props`. An entity has a behaviour only when its type lists it: a property of the type's own with a behaviour's property name, such as `value`, does not give it one. A type has at most 4; more is a problem in the Problems panel and the build, since the game keeps room for 4 on every entity. Left out, the list is empty, so older projects load as they were. The [Entities page](../guide/entities#behaviours) edits them and leaves out a value equal to the default; the [room panel](../guide/rooms#entity-overrides) leaves out an entity's value equal to its type's. See [Behaviours](../guide/making-a-game#behaviours) for the behaviours, their properties and the problems reported.
+- `studio/behaviours.json` lists the behaviours the game declares in its own code (see [Game behaviours](#game-behaviours)). The game's build writes it; the studio only reads it. A project without it has no behaviours of its own. Adding it did not change the format version, which is still 1.
 - `physics` in `project.json` holds the game type and how it moves. Left out, it is the default platformer. See [Physics](../guide/physics).
 - Ids are lowercase letters, digits, `-` and `_`, and are also the file names.
 - `build.dataReserve` in `project.json`, optional, is how many bytes the ROM keeps free after the level data, so that a slightly larger project can replace it without a build. See [Data section](./data-section).
@@ -101,6 +103,45 @@ A track in `audio.json`:
 ```json
 { "id": "title", "name": "Title", "file": "assets/audio/title.xm", "format": "xm" }
 ```
+
+## Game behaviours {#game-behaviours}
+
+`studio/behaviours.json` is written by the game's build from the declarations in its `src/declarations.rs`, and only when they change. Do not edit it: change the declarations and build. Commit it with the rest of `studio/`, so the studio knows the game's behaviours after a fresh clone, before any build. See [Behaviours of your game's own](../guide/making-a-game#game-behaviours).
+
+It holds one entry for each behaviour, in the shape `pecten-studio schema` gives the runtime's under `behaviours`:
+
+- `id`: the name an entity type lists it by.
+- `number`: its number in the ROM, from 32768 (`0x8000`) to 65535. The runtime's behaviours have the numbers below, so the library can grow without taking one of the game's.
+- `summary`: what it does, shown on the Entities page.
+- `order`: its property names in the order the ROM holds them, which is the order its `from_settings` reads them in.
+- `schema`: its properties as JSON Schema. Each is an `integer` with a `minimum`, a `maximum` and an optional `default`, or a `boolean` with an optional `default`, and each has a `description`. `required` lists the properties with no default.
+
+The sample's:
+
+```json
+{
+  "$comment": "Written by the game's build from src/declarations.rs. Do not edit: change the declarations and build.",
+  "behaviours": [
+    {
+      "id": "bob",
+      "number": 32768,
+      "order": ["bob_height", "bob_period"],
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "bob_height": { "default": 3, "description": "How far it rises, in pixels", "maximum": 32, "minimum": 1, "type": "integer" },
+          "bob_period": { "default": 90, "description": "Frames for one rise and fall", "maximum": 1200, "minimum": 2, "type": "integer" }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "summary": "Floats up and down around where it was placed."
+    }
+  ]
+}
+```
+
+A file that is not valid JSON, or not in this shape, is an error in the Problems panel, which says to build the game to write it again. `pecten-studio schema` gives its JSON Schema under `gameBehaviours`. The data section does not change: a game's behaviours are written in the same [behaviours part](./data-section#behaviours) as the runtime's, with their own numbers.
 
 ## Source of truth
 

@@ -18,6 +18,8 @@ fn main() {
 }
 ```
 
+A game with behaviours of its own calls `build_with` instead; see [Behaviours of your game's own](#game-behaviours).
+
 ## The build helper
 
 `codegen/` reads `studio/` next to the game's `Cargo.toml` (or the folder named by `PECTEN_STUDIO_PROJECT`), converts the PNGs, and writes Rust and binary data the game includes. It checks what the GBA can hold and says what is wrong in terms of your project, and reports every problem in one run.
@@ -167,7 +169,7 @@ fn from_settings(settings: &Settings) -> Option<Self> {
 }
 ```
 
-`entity.behaviours()` gives every behaviour the entity's type has, in the type's order, as `(number, settings)` pairs, for a game that dispatches on the numbers itself. **`Attached`** is any one of the runtime's behaviours: `Attached::from_settings(number, &settings)` builds the one with that number, and its `update` runs it. That is what the [table of live entities](#in-the-frame-loop) keeps for each entity.
+`entity.behaviours()` gives every behaviour the entity's type has, in the type's order, as `(number, settings)` pairs, for a game that dispatches on the numbers itself. **`Attached`** is any one of the runtime's behaviours: `Attached::from_settings(number, &settings)` builds the one with that number, and its `update` runs it. That is what the [table of live entities](#in-the-frame-loop) keeps for each entity. It holds only the runtime's behaviours; a game runs its own itself (see [Behaviours of your game's own](#game-behaviours)).
 
 ### Actors, context and events
 
@@ -251,13 +253,13 @@ The build writes each listed behaviour's properties into the [data section](../r
 
 An agent gives and takes behaviours with the `entity_type_add_behaviour` and `entity_type_remove_behaviour` tools (see [Command line and MCP](./agents#behaviours)). `pecten-studio schema` prints each behaviour's id, number, summary and properties as JSON Schema, under `behaviours`.
 
-The behaviours declare their properties once, next to their code in the runtime (`Behaviour::DECLARATION`, all of them in `behaviour::DECLARATIONS`). The studio reads them from `core/src/behaviourschema.ts`, which is written from the declarations by `cargo run -p pecten_studio_build --bin behaviours-schema`. When you change a declaration in the studio's own repository, run it again: `cargo test` fails while the file is out of date. A project can list only the behaviours in `behaviour::DECLARATIONS`, so a new one is added there, in the studio's repository, with a number of its own and a `from_settings` that reads its properties in the order it declares them.
+The behaviours declare their properties once, next to their code in the runtime (`Behaviour::DECLARATION`, all of them in `behaviour::DECLARATIONS`). The studio reads them from `core/src/behaviourschema.ts`, which is written from the declarations by `cargo run -p pecten_studio_build --bin behaviours-schema`. When you change a declaration in the studio's own repository, run it again: `cargo test` fails while the file is out of date. A project can list the behaviours in `behaviour::DECLARATIONS` and those its game declares itself; see [Behaviours of your game's own](#game-behaviours).
 
 The studio checks listed behaviours, and every problem is an error, the same words in the [Problems panel](./interface#problems) and in the build:
 
 | Problem | Example |
 | --- | --- |
-| A behaviour the runtime does not have | entity type "typo" has unknown behaviour "patroll"; the behaviours are patrol, collectible, hazard, projectile, shooter, moving-platform, door, checkpoint, ability-pickup, spawner |
+| A behaviour neither the runtime nor the game has | entity type "typo" has unknown behaviour "patroll"; the behaviours are patrol, collectible, hazard, projectile, shooter, moving-platform, door, checkpoint, ability-pickup, spawner, bob |
 | The same behaviour listed twice | entity type "twice" has behaviour "hazard" twice |
 | A property the behaviour does not have | entity type "extra": behaviour "patrol" has no property "speed"; its properties are patrol, patrol_pace |
 | A value of the wrong type or out of range, on the type or on a placed entity | entity type "slow": patrol_pace is 0; it is a whole number from 1 to 255 |
@@ -441,9 +443,158 @@ Here `abilities` is the game's `Abilities`. The platform's update has set its ac
 
 When a checkpoint gives `Checkpoint { x, y }`, keep the point and put the player back there with `Body::standing_at(x, y, w, h)`. When an ability pickup gives `Grant { ability }`, call `abilities.grant(ability)`, and pass the abilities in each frame's `Context` so doors can see them.
 
+### Behaviours of your game's own {#game-behaviours}
+
+A behaviour the runtime does not have can be written in the game's own code. Once it is declared and the game is built, the studio lists it on the [Entities page](./entities#game-behaviours) after the runtime's, with a form for its properties, and a placed entity can set its own values in the [room panel](./rooms#entity-overrides), as for any behaviour. The sample's diamonds float up and down this way, with a behaviour called `bob`.
+
+1. **Add the runtime as a build dependency** in `Cargo.toml`, without the `agb` feature, so the build script can read the declarations:
+
+   ```toml
+   [build-dependencies]
+   pecten_studio_build = { path = "../codegen" }
+   pecten_studio_rt = { path = "../runtime" }
+   ```
+
+2. **Declare the behaviour** in `src/declarations.rs`: its id, its number, what it does, and its properties in the order its code reads them. List every behaviour of the game's own in `DECLARATIONS`. Keep the file to declarations: the build script compiles it too, without `agb`.
+
+   ```rust
+   use pecten_studio_rt::behaviour::declare::{Declaration, PropDecl};
+
+   pub const BOB: Declaration = Declaration {
+       id: "bob",
+       // A game's behaviours are numbered from 0x8000 up; never reuse a number.
+       number: 0x8000,
+       summary: "Floats up and down around where it was placed.",
+       props: &[
+           PropDecl::int("bob_height", "How far it rises, in pixels", Some(3), 1, 32),
+           PropDecl::int("bob_period", "Frames for one rise and fall", Some(90), 2, 1200),
+       ],
+   };
+
+   #[allow(dead_code)]
+   pub const DECLARATIONS: &[&Declaration] = &[&BOB];
+   ```
+
+   `PropDecl::int(name, description, default, smallest, largest)` is a whole number; `None` as the default makes the property required. `PropDecl::bool(name, description, default)` is true or false. The description is what the studio shows under the field.
+
+3. **Pass the declarations to the build** in `build.rs`:
+
+   ```rust
+   #[path = "src/declarations.rs"]
+   mod declarations;
+
+   fn main() {
+       pecten_studio_build::build_with(declarations::DECLARATIONS);
+   }
+   ```
+
+   A build script cannot see the crate it builds, which is why the declarations are in a file of their own that both include. `build()` is the same as `build_with` with none.
+
+4. **Write the behaviour** as the runtime's are, with the declaration as its `DECLARATION`, so it is written once. `bob` is in `src/bob.rs`:
+
+   ```rust
+   use pecten_studio_rt::behaviour::declare::Declaration;
+   use pecten_studio_rt::behaviour::{Actor, Behaviour, Context, Event, LiveEntity};
+   use pecten_studio_rt::data::{Settings, World};
+
+   use crate::declarations;
+
+   pub struct Bob {
+       height: i32,
+       period: u32,
+   }
+
+   impl Behaviour for Bob {
+       const DECLARATION: Declaration = declarations::BOB;
+
+       fn from_settings(settings: &Settings) -> Option<Self> {
+           // In the order DECLARATION lists them.
+           Some(Self { height: settings.int(0)?, period: settings.int(1)? as u32 })
+       }
+
+       fn update(&mut self, actor: &mut Actor, _world: &World, cx: &Context) -> Event {
+           // Up from home to `height` above it and back, once a period.
+           let period = self.period.max(2);
+           let phase = cx.clock.wrapping_add(actor.home.0 as u32) % period;
+           let half = period / 2;
+           let up = if phase < half { phase } else { period - phase };
+           actor.y = actor.home.1 - self.height * up as i32 / half.max(1) as i32;
+           Event::None
+       }
+   }
+
+   /// Which entity types bob, by their number: worked out once per world.
+   pub struct Types([bool; crate::data::EntityKind::ALL.len()]);
+
+   impl Types {
+       pub fn of(world: &World) -> Self {
+           Self(core::array::from_fn(|kind| world.has_behaviour(kind as u16, declarations::BOB.number)))
+       }
+   }
+
+   pub fn update(types: &Types, entity: &mut LiveEntity, world: &World, cx: &Context) {
+       if !types.0.get(entity.kind as usize).copied().unwrap_or(false) {
+           return;
+       }
+       let Some(mut bob) = world.entity_at(entity.index as usize).and_then(|placed| Bob::from_entity(&placed)) else { return };
+       bob.update(&mut entity.actor, world, cx);
+   }
+   ```
+
+   `update` checks the entity's type first. `world.has_behaviour(kind, number)` says whether an entity type lists a behaviour, without reading any entity, and `Types` asks it once for each type, so each frame an entity whose type does not have `bob` costs one look in a small array. Only the entities that bob are read from the ROM: `world.entity_at(entity.index)` gives the placed entity, and `from_entity` gives the behaviour's settings.
+
+   Add `mod bob;` and `mod declarations;` to `src/main.rs`.
+
+5. **Run it from the `before` hook** of `data::update_entities`. The table of live entities keeps only the runtime's behaviours, so it does not run the game's. Work out the types once for each world: after `data::world()`, and again when a [live apply](./build-and-play#live-apply) makes the game read its world again, since the types may have changed. Then call `update` for every entity:
+
+   ```rust
+   let mut world = data::world();
+   let mut bobbing = bob::Types::of(&world);
+   // ... and after each `world = data::world()` that reloads it:
+   bobbing = bob::Types::of(&world);
+
+   // In the frame loop, the `before` hook of `update_entities`:
+   |kind, entity| {
+       if kind == EntityKind::PlayerStart {
+           entity.actor.alive = false;
+           Dispatch::Handled
+       } else {
+           // The game's own behaviours, for the types that list them.
+           bob::update(&bobbing, entity, &world, &cx);
+           Dispatch::Behaviours
+       }
+   },
+   ```
+
+   It runs before the type's other behaviours. An event it gives is the game's to act on there, as `update_entities` passes only the runtime's behaviours' events to `event`.
+
+6. **Build the game.** The build checks the project against the declarations, and writes them to `studio/behaviours.json` for the studio (see [Game behaviours](../reference/project-format#game-behaviours)). Commit that file with the rest of `studio/`; do not edit it. Then give a type the behaviour on the [Entities page](./entities#game-behaviours): the sample's diamonds list `collectible` and then `bob`.
+
+`bob` keeps nothing between frames, so it is built from the ROM every frame. A behaviour that keeps state, such as a timer, keeps it in a table of the game's own, with one place for each entity of the world: `[T; data::ENTITY_SLOTS]`, indexed by `entity.index`. Its size is fixed when the game is built, so nothing is allocated.
+
+The numbers from 32768 (`0x8000`) to 65535 are the game's, so the runtime can add behaviours below them without taking one. A number is written into the ROM, so do not change or reuse one once rooms are built with it.
+
+The build reports a declaration it cannot use as an error on a line of its own, starting `src/declarations.rs:`, and does not build:
+
+| Problem | Example |
+| --- | --- |
+| A number under 32768 | src/declarations.rs: game behaviour "bob" has number 7; a game's behaviours are numbered from 32768 (0x8000) up |
+| Two behaviours with one number | src/declarations.rs: game behaviours "bob" and "spin" both have number 32768; give each its own |
+| An id the runtime's behaviours have | src/declarations.rs: game behaviour "patrol" has the id of one of the runtime's behaviours; rename it |
+| An id declared twice | src/declarations.rs: game behaviour "bob" is declared twice |
+| An id a project cannot use | src/declarations.rs: game behaviour "Bob" has an id projects cannot use; use lowercase letters, digits, - and _, at most 48 |
+| A property name another behaviour has | src/declarations.rs: game behaviour "bob" has property "patrol", which behaviour "patrol" also has; behaviours' property names are unique, so rename it |
+| A property declared twice | src/declarations.rs: game behaviour "bob" has property "bob_height" twice |
+| A smallest value over the largest | src/declarations.rs: game behaviour "bob": property "bob_height" runs from 32 to 1; the smallest value comes first |
+| A default outside the range | src/declarations.rs: game behaviour "bob": the default of property "bob_height" is not a whole number from 1 to 32 |
+
+A type's use of a game behaviour is checked as for the runtime's, with the same words, in the Problems panel and in the build. Property names must differ across all behaviours because a placed entity sets a behaviour's value by the property's name alone.
+
+A game behaviour costs the same as one of the runtime's in the ROM: its properties on every entity of a type that lists it. It counts towards the type's 4. It takes no RAM in the runtime; what it keeps is the game's own. Each frame, it costs its update and the read of its settings for each entity that has it, and almost nothing for the others when the type is checked first, as above. With `bob` on its two diamonds, the sample's average frame went from 28,900 cycles to 29,800 (a release build with `--features measure`).
+
 ### Cost
 
-A frame at 60 frames a second has about 280,000 cycles. The table of live entities reads each entity's position and behaviour settings from the ROM once, when it is built. Each frame, an entity costs its behaviours' updates and nothing more. The sample's frame takes 28,700 cycles on average, less than when its sentry bot, coins and diamonds were written by hand (29,600). `from_entity` compares no names either: it looks through the few behaviours the entity's type has for the one asked for, and reads that behaviour's settings by position from the ROM. Done for every entity in view, every frame, those reads add up a little: the sample took 30,200 cycles that way.
+A frame at 60 frames a second has about 280,000 cycles. The table of live entities reads each entity's position and behaviour settings from the ROM once, when it is built. Each frame, an entity costs its behaviours' updates and nothing more. Before its diamonds bobbed, the sample's frame took 28,700 cycles on average, less than when its sentry bot, coins and diamonds were written by hand (29,600); with `bob` it takes 29,800. `from_entity` compares no names either: it looks through the few behaviours the entity's type has for the one asked for, and reads that behaviour's settings by position from the ROM. Done for every entity in view, every frame, those reads add up a little: the sample took 30,200 cycles that way.
 
 The library itself takes no RAM. Each behaviour struct is a few bytes, an actor 36, and a pool holds room for `N` things whether or not they are in use, all on the game's side. IWRAM is 32 KB and EWRAM 256 KB, so a pool of eight shots, under 400 bytes, is small, but size pools to what a room needs.
 
@@ -451,7 +602,7 @@ The table of live entities is in EWRAM, 108 bytes a slot, with room for 4 behavi
 
 ## The sample game
 
-`sample/` is a complete game built this way: a hero that runs, jumps, climbs a ramp, respawns on spikes, walks from one room into the next while the camera scrolls, collects coins and diamonds, and is sent back by a patrolling sentry bot. Its `src/main.rs` is about 360 lines, with the sentry bot, coins and diamonds taken from the [behaviours](#behaviours) their types list in `studio/project.json`. It has no shooters, moving platforms, doors, checkpoints, ability pickups or spawners yet, and does nothing with their events. Its loop is one `data::update_entities` call, which runs whatever behaviours each type lists, so a new enemy or pickup needs no change to `main.rs`: give a type a sprite and patrol and hazard, or collectible, place it, and build (see [Making an enemy](./entities#making-an-enemy)). It builds from its own folder, with the nightly toolchain pinned in `sample/rust-toolchain.toml` and `agb-gbafix` installed:
+`sample/` is a complete game built this way: a hero that runs, jumps, climbs a ramp, respawns on spikes, walks from one room into the next while the camera scrolls, collects coins and floating diamonds, and is sent back by a patrolling sentry bot. Its `src/main.rs` is about 360 lines, with the sentry bot, coins and diamonds taken from the [behaviours](#behaviours) their types list in `studio/project.json`. The diamonds float with `bob`, a behaviour of the game's own, in `src/bob.rs` and `src/declarations.rs` (see [Behaviours of your game's own](#game-behaviours)). It has no shooters, moving platforms, doors, checkpoints, ability pickups or spawners yet, and does nothing with their events. Its loop is one `data::update_entities` call, which runs whatever behaviours each type lists, so a new enemy or pickup needs no change to `main.rs`: give a type a sprite and patrol and hazard, or collectible, place it, and build (see [Making an enemy](./entities#making-an-enemy)). It builds from its own folder, with the nightly toolchain pinned in `sample/rust-toolchain.toml` and `agb-gbafix` installed:
 
 ```sh
 cd sample && cargo build        # or press Build dev in the studio

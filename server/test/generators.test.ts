@@ -106,6 +106,66 @@ describe('pixel_art_convert', () => {
   })
 })
 
+describe('background_convert', () => {
+  /** A noisy picture with many colours, as a photo has. */
+  function photo(width: number, height: number): Buffer {
+    const picture = new PNG({ width, height })
+    let seed = 5
+    const next = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff)
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const n = (next() - 0.5) * 60
+        picture.data.set([128 + 100 * Math.sin(x / 30) + n, 128 + 100 * Math.cos(y / 20) + n, 128 + 80 * Math.sin((x + y) / 40) + n, 255], (y * width + x) * 4)
+      }
+    }
+    return PNG.sync.write(picture)
+  }
+  const distinctTiles = (out: PNG) => {
+    const seen = new Set<string>()
+    for (let ty = 0; ty < out.height / 8; ty++) {
+      for (let tx = 0; tx < out.width / 8; tx++) {
+        let key = ''
+        for (let y = 0; y < 8; y++) key += out.data.subarray(((ty * 8 + y) * out.width + tx * 8) * 4, ((ty * 8 + y) * out.width + tx * 8 + 8) * 4).toString('hex')
+        seen.add(key)
+      }
+    }
+    return seen.size
+  }
+
+  it('makes a background under generated/backgrounds/ within the tile limit, leaving the source alone, and never over a file', async () => {
+    mkdirSync(path.join(folder, 'assets'))
+    const bytes = photo(300, 200)
+    writeFileSync(path.join(folder, 'assets/photo.png'), bytes)
+    const answer = await call('background_convert', { source: 'assets/photo.png', name: 'Sky Line', pixel: 1, tiles: 150, palettes: 6 })
+    expect(answer.images).toHaveLength(1)
+    expect(answer.text).toMatch(/Saved generated\/backgrounds\/sky-line\.png: 240x160 px, \d+ different tiles of 1024 \(limit 150\) and \d+ palettes of 16 \(limit 6\)/)
+    const out = png('generated/backgrounds/sky-line.png')
+    expect([out.width, out.height]).toEqual([240, 160])
+    expect(distinctTiles(out)).toBeLessThanOrEqual(150)
+    expect(readFileSync(path.join(folder, 'assets/photo.png')).equals(bytes)).toBe(true)
+    await call('background_convert', { source: 'assets/photo.png', name: 'Sky Line', width: 64, height: 64 })
+    expect(existsSync(path.join(folder, 'generated/backgrounds/sky-line-2.png'))).toBe(true)
+    expect(png('generated/backgrounds/sky-line-2.png').width).toBe(64)
+    // A generated background has no problems in a room.
+    const { problems } = await project.load()
+    expect(problems.filter((p) => p.severity === 'error')).toEqual([])
+  })
+
+  it('counts with a room: leaves space for its tileset and says the room\'s totals, without changing it', async () => {
+    mkdirSync(path.join(folder, 'assets'))
+    writeFileSync(path.join(folder, 'assets/photo.png'), photo(300, 200))
+    await call('tileset_generate', { name: 'T' })
+    await call('room_generate', { name: 'R', tileset: 't' })
+    const before = readFileSync(path.join(folder, 'studio/rooms/r.json'), 'utf8')
+    const answer = await call('background_convert', { source: 'assets/photo.png', name: 'Back', room: 'r' })
+    expect(answer.text).toMatch(/In room "r", added to its backgrounds: \d+ of 1024 tiles/)
+    expect(answer.text).toContain('room_update')
+    expect(readFileSync(path.join(folder, 'studio/rooms/r.json'), 'utf8')).toBe(before)
+    await expect(call('background_convert', { source: 'assets/photo.png', name: 'X', room: 'nope' })).rejects.toThrow(/no room "nope"/)
+    await expect(call('background_convert', { source: 'assets/photo.jpg', name: 'X' })).rejects.toThrow(/not a PNG/)
+  })
+})
+
 describe('where generated files go', () => {
   it('writes only under generated/, and only PNGs', async () => {
     const data = Buffer.from('x')
@@ -122,6 +182,7 @@ describe('where generated files go', () => {
     writeFileSync(path.join(folder, 'assets/mine.png'), 'mine')
     await call('tileset_generate', { name: 'T' })
     await call('room_generate', { name: 'R', tileset: 't' })
+    await call('background_convert', { source: 'assets/mine.png', name: 'B', width: 16, height: 16 }).catch(() => undefined)
     expect(readdirSync(path.join(folder, 'assets'))).toEqual(['mine.png'])
   })
 })

@@ -625,3 +625,28 @@ fn a_behaviour_starting_past_an_entitys_properties_is_refused() {
     let (bytes, _) = write(&data, None);
     assert_eq!(World::new(&bytes, &Limits::ANY).err(), Some(crate::data::DataError::Entity(0)));
 }
+
+/// A game's own behaviour, as a game declares one: numbered from 0x8000 up.
+const SPIN: Declaration =
+    Declaration { id: "spin", number: 0x8000, summary: "Spins.", props: &[declare::PropDecl::int("spin_speed", "Turns a second", Some(2), 1, 8)] };
+
+#[test]
+fn a_game_behaviour_is_found_by_type_and_read_by_position_but_not_attached() {
+    // Type 0 has the game's spin after a hazard; type 1 has nothing.
+    let types: &[&[&'static Declaration]] = &[&[&Hazard::DECLARATION, &SPIN], &[]];
+    let world = world_with(types, vec![entity(0, 0, vec![("spin_speed", Prop::Int(5))]), entity_of(1, 16, 0, vec![])]);
+    assert!(world.has_behaviour(0, SPIN.number));
+    assert!(world.has_behaviour(0, Hazard::DECLARATION.number));
+    assert!(!world.has_behaviour(1, SPIN.number));
+    assert!(!world.has_behaviour(7, SPIN.number), "a type the world does not have has none");
+    // By its number in the world, as a live entity's index gives it.
+    let spinning = world.entity_at(0).unwrap();
+    assert_eq!(spinning.behaviour(SPIN.number).and_then(|settings| settings.int(0)), Some(5));
+    assert!(world.entity_at(1).unwrap().behaviour(SPIN.number).is_none());
+    // The live table attaches only the runtime's own: the game runs spin itself.
+    let mut table = LiveEntities::<4>::new();
+    table.enter(&world, 0, |_| BOX, |_| false);
+    let numbers: Vec<u16> = table.get(0).unwrap().behaviours().map(Attached::number).collect();
+    assert_eq!(numbers, [Hazard::DECLARATION.number]);
+    assert_eq!(table.dropped(), (0, 0));
+}

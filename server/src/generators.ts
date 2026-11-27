@@ -3,10 +3,11 @@
 // `generated/`, never `assets/`, and never over an existing file.
 import { z } from 'zod'
 import {
+  BG_MAX_SIZE, BG_PALETTES, BG_SIZES, DEFAULT_BGPIXEL, MAX_BG_TILES, artLookup, bgSize, defaultSlot, pixelizeBackground, roomBudgetWith, roomSpace,
   DEFAULT_ROOMGEN, FORMAT_VERSION, Id, PIXELART_MAX_SIZE, PlatformerPhysics, ROOMGEN_STYLES, TILEGEN_PRESETS, convertPixelArt, DEFAULT_PIXELART,
   generateRoom, generateTileset, platformerFigures, presetOptions, roomgenDocument, scaleOptions, slugify, tilegenCollisionClasses, tilegenLayout, uniqueId,
 } from '@pecten-studio/core'
-import type { PixelArtOptions, RoomgenOptions, TilegenOptions } from '@pecten-studio/core'
+import type { BgPixelOptions, PixelArtOptions, RoomgenOptions, TilegenOptions } from '@pecten-studio/core'
 import { GENERATED_DIR, HttpError } from './project.ts'
 import { encodePng, loadPng, renderRoom, renderTileset, scale } from './render.ts'
 import { documents, problemLines, tool } from './toolkit.ts'
@@ -60,6 +61,29 @@ const PixelInput = z.object({
   depth: z.union([z.literal(4), z.literal(8)]).optional(),
   dither: z.enum(['none', 'ordered', 'diffusion']).optional(),
   outline: z.boolean().optional(),
+})
+
+const Adjust = z.number().int().min(-100).max(100)
+const BackgroundInput = z.object({
+  source: z.string().min(1).describe('A PNG already in the game folder (see list_assets): a painting, a render or a photo. It is only read'),
+  name: z.string().min(1).describe('The result is saved as generated/backgrounds/<name>.png'),
+  width: z.number().int().min(8).max(BG_MAX_SIZE).default(DEFAULT_BGPIXEL.width).describe(`Width in pixels, rounded to whole 8x8 tiles. The sizes a background is made for: ${BG_SIZES.map((s) => `${s.width}x${s.height}`).join(', ')} (the first is the screen)`),
+  height: z.number().int().min(8).max(BG_MAX_SIZE).default(DEFAULT_BGPIXEL.height).describe('Height in pixels, rounded to whole 8x8 tiles'),
+  framing: z.enum(['fill', 'fit', 'stretch']).optional().describe('fill crops the picture to the size (the default), fit shows it all with bars of fill_colour, stretch ignores its shape'),
+  fill_colour: Hex.optional().describe('The bars\' colour with fit'),
+  pan_x: z.number().min(-1).max(1).optional().describe('With fill: where the crop sits across, -1 left, 0 middle, 1 right'),
+  pan_y: z.number().min(-1).max(1).optional().describe('With fill: where the crop sits down, -1 top, 0 middle, 1 bottom'),
+  zoom: z.number().min(1).max(4).optional().describe('With fill: how close the crop is, 1 to 4'),
+  pixel: z.union([z.literal(1), z.literal(2), z.literal(4), z.literal(8)]).optional().describe(`Screen pixels a block of the picture covers, so it looks like pixel art (default ${DEFAULT_BGPIXEL.pixel})`),
+  brightness: Adjust.optional(),
+  contrast: Adjust.optional(),
+  saturation: Adjust.optional(),
+  smoothing: Percent.optional().describe(`Evens out noise and keeps edges, so tiles need fewer colours (default ${DEFAULT_BGPIXEL.smoothing})`),
+  palettes: z.number().int().min(1).max(BG_PALETTES).optional().describe(`Most palettes the result may need (default ${DEFAULT_BGPIXEL.palettes}, or what the room leaves with room)`),
+  colours: z.number().int().min(2).max(15).optional().describe('Colours in each palette, at most 15'),
+  dither: z.enum(['none', 'ordered', 'diffusion']).optional(),
+  tiles: z.number().int().min(1).max(MAX_BG_TILES).optional().describe(`Most different tiles: the most alike are merged until it fits (default ${MAX_BG_TILES}, or what the room leaves with room)`),
+  room: Id.optional().describe('A room to count the result with: the default tile and palette limits leave room for its tileset and its other background, and the answer gives the room\'s totals. The room is not changed; set the background with room_update'),
 })
 
 function tilegenOptions(a: z.infer<typeof TilesetInput>): TilegenOptions {
@@ -155,6 +179,58 @@ export const GENERATOR_TOOLS: Tool[] = [
         problemLines(after.problems, `studio/rooms/${id}.json`),
       ]
       return { text: text.filter(Boolean).join('\n'), images: [encodePng(picture)] }
+    },
+  ),
+
+  tool(
+    'background_convert',
+    'Turns a painting, a render or a photo from the game folder into a room background the build accepts: framed to a background size, drawn as pixel art, its colours fitted tile by tile to the GBA\'s 16 palettes of 15, and its most alike tiles merged until it has no more than tiles different ones. The source is only read. The result goes to generated/backgrounds/<name>.png (never over a file). Give room to leave space for that room\'s tileset; then put it in the room with room_update.',
+    BackgroundInput,
+    async (args, context) => {
+      if (!args.source.toLowerCase().endsWith('.png')) throw new HttpError(400, `${args.source} is not a PNG`)
+      const bundle = await context.project.load()
+      const lookup = artLookup(bundle.art)
+      const room = args.room ? bundle.docs.rooms[args.room] : undefined
+      if (args.room && !room) throw new HttpError(404, `no room "${args.room}"; rooms are: ${Object.keys(bundle.docs.rooms).join(', ') || 'none'}`)
+      const slot = room ? defaultSlot(room) : 'add'
+      const space = args.room ? roomSpace(bundle.docs, args.room, lookup, slot) : null
+      const source = await loadPng(context.project, args.source)
+      const options: BgPixelOptions = {
+        ...DEFAULT_BGPIXEL,
+        ...bgSize(args.width, args.height),
+        ...(args.framing ? { framing: args.framing } : {}),
+        ...(args.fill_colour ? { fill: args.fill_colour } : {}),
+        ...(args.pan_x !== undefined ? { panX: args.pan_x } : {}),
+        ...(args.pan_y !== undefined ? { panY: args.pan_y } : {}),
+        ...(args.zoom !== undefined ? { zoom: args.zoom } : {}),
+        ...(args.pixel ? { pixel: args.pixel } : {}),
+        ...(args.brightness !== undefined ? { brightness: args.brightness } : {}),
+        ...(args.contrast !== undefined ? { contrast: args.contrast } : {}),
+        ...(args.saturation !== undefined ? { saturation: args.saturation } : {}),
+        ...(args.smoothing !== undefined ? { smoothing: args.smoothing } : {}),
+        ...(args.colours !== undefined ? { colours: args.colours } : {}),
+        ...(args.dither ? { dither: args.dither } : {}),
+        palettes: args.palettes ?? Math.min(DEFAULT_BGPIXEL.palettes, space?.palettes ?? BG_PALETTES),
+        tiles: args.tiles ?? space?.tiles ?? MAX_BG_TILES,
+      }
+      const result = pixelizeBackground({ width: source.width, height: source.height, rgba: new Uint8ClampedArray(source.data.buffer, source.data.byteOffset, source.data.byteLength) }, options)
+      const pixels = { width: result.width, height: result.height, data: new Uint8Array(result.rgba.buffer, result.rgba.byteOffset, result.rgba.byteLength) }
+      const file = await context.project.writeGenerated(`${GENERATED_DIR}/backgrounds/${slugify(args.name)}.png`, encodePng(pixels))
+      const cost = result.cost
+      if ('error' in cost) throw new HttpError(500, `the result does not convert: ${cost.error}`)
+      const lines = [
+        `Saved ${file}: ${result.width}x${result.height} px, ${cost.tiles} different tiles of ${MAX_BG_TILES} (limit ${options.tiles}) and ${cost.palettes} palettes of ${BG_PALETTES} (limit ${options.palettes}), counted as the build counts a background on its own.`,
+      ]
+      if (args.room && room) {
+        const total = roomBudgetWith(bundle.docs, args.room, lookup, cost, slot)
+        const where = slot === 'add' ? 'added to its backgrounds' : `in place of its background ${slot} (${room.backgrounds![slot]!.image})`
+        if (total) lines.push(`In room "${args.room}", ${where}: ${total.tiles} of ${MAX_BG_TILES} tiles (its tileset's rooms use ${total.tilesetTiles}) and ${total.palettes} of ${BG_PALETTES} palettes (its tileset needs ${total.tilesetPalettes}).${total.tiles > MAX_BG_TILES || total.palettes > BG_PALETTES ? ' That is over the limit: lower tiles or palettes.' : ''}`)
+        const backgrounds = [...(room.backgrounds ?? [])]
+        lines.push(`To use it: room_update with room "${args.room}" and backgrounds ${slot === 'add' ? 'adding' : `replacing number ${slot} with`} { image: "${file}", parallax: { x: ${backgrounds.length && slot === 'add' ? 50 : 25}, y: 0 } }.`)
+      } else {
+        lines.push('To use it: room_update with the room\'s backgrounds, adding this image. Give room next time to leave space for the room\'s tileset.')
+      }
+      return { text: lines.join('\n'), images: [encodePng(scale(pixels, Math.max(1, Math.min(4, Math.floor(512 / result.width)))))] }
     },
   ),
 

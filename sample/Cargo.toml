@@ -17,6 +17,8 @@ pecten_studio_rt = { path = "../runtime", features = ["agb"] }
 
 [build-dependencies]
 pecten_studio_build = { path = "../codegen" }
+# For src/declarations.rs, which build.rs includes: no agb, so no dependencies.
+pecten_studio_rt = { path = "../runtime" }
 
 [profile.dev]
 opt-level = 3

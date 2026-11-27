@@ -18,14 +18,19 @@ mod image;
 mod model;
 mod refs;
 
+#[cfg(test)]
+#[path = "../fixture/src/declarations.rs"]
+mod fixture_declarations;
+
 use std::{
     collections::{BTreeMap, BTreeSet},
     fmt::Write as _,
     fs,
-    path::PathBuf,
+    path::{Path, PathBuf},
 };
 
 use pecten_studio_rt::{
+    behaviour::declare::Declaration,
     data::{
         Background, CollisionClass, CollisionKind, Prop, RoomDim,
         layout::ENTITY,
@@ -40,6 +45,8 @@ pub struct Options {
     pub project: PathBuf,
     /// Where the generated files go.
     pub out: PathBuf,
+    /// The game's own behaviours, from its `src/declarations.rs`.
+    pub behaviours: Vec<&'static Declaration>,
 }
 
 pub struct Report {
@@ -79,13 +86,30 @@ impl std::fmt::Display for Error {
 /// For a build script: generates from the project beside `Cargo.toml` into `OUT_DIR`,
 /// tells cargo what to watch, and fails the build if the project has problems.
 pub fn build() {
+    build_with(&[]);
+}
+
+/// [`build`] for a game with behaviours of its own. Their declarations go in a file
+/// both the game and its build script include, so they are written once:
+///
+/// ```ignore
+/// #[path = "src/declarations.rs"]
+/// mod declarations;
+/// fn main() {
+///     pecten_studio_build::build_with(declarations::DECLARATIONS);
+/// }
+/// ```
+///
+/// The build writes them to `studio/behaviours.json`, where the studio reads them.
+pub fn build_with(behaviours: &[&'static Declaration]) {
     let manifest = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").expect("run from a build script"));
     println!("cargo:rerun-if-env-changed=PECTEN_STUDIO_PROJECT");
     let project = std::env::var_os("PECTEN_STUDIO_PROJECT").map_or(manifest.clone(), |dir| manifest.join(dir));
     let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("run from a build script"));
     // New and deleted documents count too: cargo looks through the whole folder.
     println!("cargo:rerun-if-changed={}", project.join("studio").display());
-    match generate(&Options { project, out }) {
+    println!("cargo:rerun-if-changed={}", manifest.join("src/declarations.rs").display());
+    match generate(&Options { project, out, behaviours: behaviours.to_vec() }) {
         Ok(report) => {
             for input in report.inputs {
                 println!("cargo:rerun-if-changed={}", input.display());
@@ -201,6 +225,21 @@ fn collision_kind(kind: &str) -> CollisionKind {
     }
 }
 
+/// Writes `studio/behaviours.json` for the studio, only when it changes: the build
+/// watches `studio/`, so a write each time would start it again. A game with no
+/// behaviours of its own and no file gets none.
+fn write_game_behaviours(project: &Path, game: &[&Declaration], problems: &mut Vec<String>) {
+    let path = project.join("studio/behaviours.json");
+    let text = behaviours::game_file(game);
+    let old = fs::read_to_string(&path).ok();
+    if old.as_deref() == Some(text.as_str()) || (old.is_none() && game.is_empty()) {
+        return;
+    }
+    if let Err(error) = fs::write(&path, text) {
+        problems.push(format!("studio/behaviours.json: {error}"));
+    }
+}
+
 pub fn generate(options: &Options) -> Result<Report, Error> {
     let docs = model::load(&options.project).map_err(Error)?;
     let mut problems = Vec::new();
@@ -236,7 +275,13 @@ pub fn generate(options: &Options) -> Result<Report, Error> {
     if classes.len() > 255 {
         problems.push("studio/project.json: more than 255 collision classes".into());
     }
-    behaviours::check_types(types, &mut problems);
+    let catalogue = behaviours::Catalogue::new(&options.behaviours);
+    let declared = problems.len();
+    behaviours::check_declarations(catalogue.game(), &mut problems);
+    if problems.len() == declared {
+        write_game_behaviours(&options.project, catalogue.game(), &mut problems);
+    }
+    behaviours::check_types(types, &catalogue, &mut problems);
 
     // Tilesets: tiles and palettes for drawing, and each tile's collision class for the rooms.
     let mut gfx = String::new();
@@ -399,7 +444,7 @@ pub fn generate(options: &Options) -> Result<Report, Error> {
                 problems.push(format!("{file}: entity {n} has unknown type \"{}\"", entity.kind));
                 continue;
             };
-            behaviours::check_entity(&file, n, &types[kind], entity, &mut problems);
+            behaviours::check_entity(&file, n, &types[kind], entity, &catalogue, &mut problems);
             let mut props: Vec<(&str, Prop)> = types[kind]
                 .props
                 .iter()
@@ -423,7 +468,7 @@ pub fn generate(options: &Options) -> Result<Report, Error> {
                 .collect();
             // Its behaviours' properties come after the type's own; a missing or bad value
             // has been reported above.
-            props.extend(behaviours::values(&types[kind], &entity.props).unwrap_or_default());
+            props.extend(behaviours::values(&types[kind], &catalogue, &entity.props).unwrap_or_default());
             let (Ok(x), Ok(y)) = (i16::try_from(entity.x), i16::try_from(entity.y)) else {
                 problems.push(format!("{file}: entity {n} is at ({}, {}); positions run from -32768 to 32767", entity.x, entity.y));
                 continue;
@@ -658,7 +703,7 @@ pub fn generate(options: &Options) -> Result<Report, Error> {
         rooms,
         start,
         physics: physics_of(&docs.project.physics),
-        behaviours: types.iter().map(behaviours::positions).collect(),
+        behaviours: types.iter().map(|ty| behaviours::positions(ty, &catalogue)).collect(),
         manifest: Manifest {
             entity_types: types.iter().map(|t| (t.id.as_str(), t.sprite.as_deref())).collect(),
             tilesets: tileset_ids
@@ -939,7 +984,8 @@ mod tests {
         let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixture");
         let fixture: serde_json::Value = serde_json::from_str(&fs::read_to_string(project.join("budget.json")).unwrap()).unwrap();
         let out = std::env::temp_dir().join(format!("pecten-studio-build-budget-{}", std::process::id()));
-        let report = generate(&Options { project, out: out.clone() }).unwrap_or_else(|error| panic!("{error}"));
+        let report = generate(&Options { project, out: out.clone(), behaviours: crate::fixture_declarations::DECLARATIONS.to_vec() })
+            .unwrap_or_else(|error| panic!("{error}"));
         let expected: Vec<RoomBudget> = fixture["project"]["rooms"]
             .as_object()
             .unwrap()
@@ -960,7 +1006,8 @@ mod tests {
         // A small fixed project kept beside the crate: two rooms on the placeholder tileset.
         let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixture");
         let out = std::env::temp_dir().join(format!("pecten-studio-build-test-{}", std::process::id()));
-        let report = generate(&Options { project, out: out.clone() }).unwrap_or_else(|error| panic!("{error}"));
+        let report = generate(&Options { project, out: out.clone(), behaviours: crate::fixture_declarations::DECLARATIONS.to_vec() })
+            .unwrap_or_else(|error| panic!("{error}"));
         assert!(report.summary.iter().any(|line| line.starts_with("room entry: 60x20 tiles")), "{:?}", report.summary);
 
         let data = fs::read_to_string(out.join("studio_data.rs")).unwrap();
@@ -1079,7 +1126,8 @@ mod tests {
         };
 
         let out = dir.join("default");
-        generate(&Options { project: fixture.clone(), out: out.clone() }).unwrap_or_else(|error| panic!("{error}"));
+        generate(&Options { project: fixture.clone(), out: out.clone(), behaviours: crate::fixture_declarations::DECLARATIONS.to_vec() })
+            .unwrap_or_else(|error| panic!("{error}"));
         let section = fs::read(out.join("studio_data.bin")).unwrap();
         let (used, capacity) = header(&section);
         assert_eq!(capacity, section.len());
@@ -1104,7 +1152,8 @@ mod tests {
         json["build"] = serde_json::json!({ "dataReserve": 10000 });
         fs::write(project.join("studio/project.json"), json.to_string()).unwrap();
         let out = dir.join("set");
-        let report = generate(&Options { project, out: out.clone() }).unwrap_or_else(|error| panic!("{error}"));
+        let report = generate(&Options { project, out: out.clone(), behaviours: crate::fixture_declarations::DECLARATIONS.to_vec() })
+            .unwrap_or_else(|error| panic!("{error}"));
         let section = fs::read(out.join("studio_data.bin")).unwrap();
         let (used, capacity) = header(&section);
         assert_eq!(capacity, (used + 10000).next_multiple_of(4));
@@ -1135,7 +1184,7 @@ mod tests {
         fs::write(dir.join("studio/rooms/a.json"), room(3, "")).unwrap();
         fs::write(dir.join("studio/rooms/b.json"), room(1, &format!("{sky},{sky}"))).unwrap();
         fs::write(dir.join("studio/rooms/c.json"), room(1, r#"{"image":"assets/none.png","parallax":{"x":0,"y":0}}"#)).unwrap();
-        let text = generate(&Options { project: dir.clone(), out: dir.join("out") }).err().expect("five layers fail").to_string();
+        let text = generate(&Options { project: dir.clone(), out: dir.join("out"), behaviours: vec![] }).err().expect("five layers fail").to_string();
         assert!(text.contains("studio/rooms/b.json: 2 backgrounds and the 3 tile layers of rooms drawn with tileset \"tiles\" are 5 layers"), "{text}");
         assert!(text.contains("studio/rooms/c.json: background assets/none.png:"), "{text}");
         assert!(!text.contains("rooms/a.json"), "{text}");
@@ -1160,7 +1209,8 @@ mod tests {
     fn reports_bad_behaviour_settings() {
         let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixture/bad-behaviours");
         let out = std::env::temp_dir().join(format!("pecten-studio-build-behaviours-{}", std::process::id()));
-        let error = generate(&Options { project: fixture.clone(), out: out.clone() }).err().expect("a project with bad settings does not build");
+        let error =
+            generate(&Options { project: fixture.clone(), out: out.clone(), behaviours: vec![] }).err().expect("a project with bad settings does not build");
         let expected = fs::read_to_string(fixture.join("expected.txt")).unwrap();
         let mut reported = error.0.clone();
         reported.sort();
@@ -1174,7 +1224,8 @@ mod tests {
     fn reports_bad_references() {
         let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixture/bad-refs");
         let out = std::env::temp_dir().join(format!("pecten-studio-build-refs-{}", std::process::id()));
-        let error = generate(&Options { project: fixture.clone(), out: out.clone() }).err().expect("a project with bad references does not build");
+        let error =
+            generate(&Options { project: fixture.clone(), out: out.clone(), behaviours: vec![] }).err().expect("a project with bad references does not build");
         let expected = fs::read_to_string(fixture.join("expected.txt")).unwrap();
         let mut reported = error.0.clone();
         reported.sort();
@@ -1195,11 +1246,80 @@ mod tests {
             r#"{"name":"A","width":1,"height":1,"tileset":"missing","layers":[{"name":"L","data":[600,0]}],"entities":[]}"#,
         )
         .unwrap();
-        let error = generate(&Options { project: dir.clone(), out: dir.join("out") }).err().expect("a broken project fails");
+        let error = generate(&Options { project: dir.clone(), out: dir.join("out"), behaviours: vec![] }).err().expect("a broken project fails");
         let text = error.to_string();
         assert!(text.contains("unknown tileset \"missing\""), "{text}");
         assert!(text.contains("start room \"nowhere\" does not exist"), "{text}");
         fs::remove_dir_all(dir).ok();
+    }
+
+    /// A game's own behaviours: checked like the runtime's, and written for the studio
+    /// to `studio/behaviours.json` only when that changes.
+    #[test]
+    fn writes_the_game_behaviours_for_the_studio() {
+        use pecten_studio_rt::behaviour::declare::{Declaration, PropDecl};
+        static SPIN: Declaration =
+            Declaration { id: "spin", number: 0x8001, summary: "Spins.", props: &[PropDecl::int("spin_speed", "Turns a second", Some(1), 1, 8)] };
+        let dir = std::env::temp_dir().join(format!("pecten-studio-build-game-{}", std::process::id()));
+        fs::create_dir_all(dir.join("studio")).unwrap();
+        fs::write(
+            dir.join("studio/project.json"),
+            r#"{"name":"G","collisionClasses":[{"id":"empty","kind":"empty"}],"entityTypes":[{"id":"fan","props":[],"behaviours":[{"id":"spin","props":{"spin_speed":9}}]}]}"#,
+        )
+        .unwrap();
+        let file = dir.join("studio/behaviours.json");
+        let options = |behaviours: Vec<&'static Declaration>| Options { project: dir.clone(), out: dir.join("out"), behaviours };
+
+        // Without the declaration the type's behaviour is unknown, and no file is written.
+        let text = generate(&options(vec![])).err().expect("an unknown behaviour fails").to_string();
+        assert!(text.contains("entity type \"fan\" has unknown behaviour \"spin\"; the behaviours are patrol,"), "{text}");
+        assert!(!file.exists());
+
+        // With it, its own range is checked, in the words used for the runtime's.
+        let text = generate(&options(vec![&SPIN])).err().expect("a value out of range fails").to_string();
+        assert!(text.contains("entity type \"fan\": spin_speed is 9; it is a whole number from 1 to 8"), "{text}");
+        assert_eq!(fs::read_to_string(&file).unwrap(), behaviours::game_file(&[&SPIN]));
+        assert!(fs::read_to_string(&file).unwrap().contains("\"number\": 32769"));
+
+        // Unchanged, it is not written again: a read-only file would fail to write.
+        let mut readonly = fs::metadata(&file).unwrap().permissions();
+        readonly.set_readonly(true);
+        fs::set_permissions(&file, readonly.clone()).unwrap();
+        let text = generate(&options(vec![&SPIN])).err().unwrap().to_string();
+        assert!(!text.contains("behaviours.json"), "{text}");
+        #[allow(clippy::permissions_set_readonly_false)]
+        readonly.set_readonly(false);
+        fs::set_permissions(&file, readonly).unwrap();
+        fs::remove_dir_all(dir).ok();
+    }
+
+    /// A game's declarations that would clash with the runtime's or each other.
+    #[test]
+    fn reports_bad_game_declarations() {
+        use pecten_studio_rt::behaviour::declare::{Declaration, PropDecl};
+        static LOW: Declaration = Declaration { id: "low", number: 3, summary: "", props: &[] };
+        static PATROL: Declaration = Declaration { id: "patrol", number: 0x8000, summary: "", props: &[] };
+        static AGAIN: Declaration = Declaration { id: "again", number: 0x8000, summary: "", props: &[PropDecl::int("patrol_pace", "", Some(0), 1, 4)] };
+        static BAD_ID: Declaration = Declaration { id: "Big Fan", number: 0x8002, summary: "", props: &[PropDecl::int("x", "", None, 4, 1)] };
+        let mut problems = Vec::new();
+        behaviours::check_declarations(&[&LOW, &PATROL, &AGAIN, &BAD_ID], &mut problems);
+        let expected = [
+            "src/declarations.rs: game behaviour \"low\" has number 3; a game's behaviours are numbered from 32768 (0x8000) up",
+            "src/declarations.rs: game behaviour \"patrol\" has the id of one of the runtime's behaviours; rename it",
+            "src/declarations.rs: game behaviours \"patrol\" and \"again\" both have number 32768; give each its own",
+            "src/declarations.rs: game behaviour \"again\" has property \"patrol_pace\", which behaviour \"patrol\" also has; behaviours' property names are unique, so rename it",
+            "src/declarations.rs: game behaviour \"again\": the default of property \"patrol_pace\" is not a whole number from 1 to 4",
+            "src/declarations.rs: game behaviour \"Big Fan\" has an id projects cannot use; use lowercase letters, digits, - and _, at most 48",
+            "src/declarations.rs: game behaviour \"Big Fan\": property \"x\" runs from 4 to 1; the smallest value comes first",
+        ];
+        assert_eq!(problems, expected);
+    }
+
+    /// The fixture's game behaviour is the studio's too: the file it writes is checked in.
+    #[test]
+    fn the_fixture_game_behaviours_are_checked_in() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixture/studio/behaviours.json");
+        assert_eq!(fs::read_to_string(path).unwrap(), behaviours::game_file(crate::fixture_declarations::DECLARATIONS));
     }
 
     #[test]

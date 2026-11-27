@@ -89,7 +89,7 @@ Notes / open questions
 | US-015 | Edit collision classes in the interface | E2 | P1 | Done | S |
 | US-016 | Edit entity property definitions in the interface | E2 | P1 | Done | S |
 | US-017 | Entity references between entities | E2 | P1 | Done | M |
-| US-018 | Custom behaviours written in the game | E2 | P1 | Proposed | M |
+| US-018 | Custom behaviours written in the game | E2 | P1 | Done | M |
 | US-131 | Codegen checks the values of an entity type's own properties | E2 | P2 | Proposed | S |
 | US-133 | Rename an entity's id, carrying the references to it | E2 | P2 | Proposed | S |
 | US-019 | An Entities page for entity types, their properties and behaviours | E2 | P1 | Done | M |
@@ -128,6 +128,9 @@ Notes / open questions
 | US-071 | Aseprite preview and conversion, tags as animations | E8 | P1 | Proposed | M |
 | US-072 | Import Tiled maps | E8 | P2 | Proposed | M |
 | US-073 | Import Diamond Hands ASCII levels | E8 | P1 | Proposed | M |
+| US-134 | Background pixelizer: a picture made into a room background | E8 | P1 | Done | L |
+| US-134a | Background pixelizer: size, framing, adjustments and per-tile palettes | E8 | P1 | Done | M |
+| US-134b | Background pixelizer: tile limit, room budget and Add to room | E8 | P1 | Done | M |
 | US-080 | Project templates by genre | E9 | P1 | Proposed | L |
 | US-081 | Affine and Mode 7 backgrounds | E9 | P2 | Proposed | L |
 | US-082 | 8 bits per pixel tilesets | E9 | P3 | Proposed | M |
@@ -587,17 +590,19 @@ Decided (the open questions, settled when the story was built; see `design/US-01
 - Deleting an entity something points at does not ask; Problems reports it.
 
 #### US-018 · Custom behaviours written in the game
-**Priority** P1 · **Status** Proposed · **Size** M · **Depends on** US-011
-**Touches** runtime, codegen, app
+**Priority** P1 · **Status** Done · **Size** M · **Depends on** US-011
+**Touches** runtime, codegen, core, server, app, sample
 
 As a programmer, I want behaviours I write in my game crate to show up in the
 studio like the built-in ones, so that my game's own objects are edited the same
 way.
 
 Acceptance criteria
-- [ ] A behaviour declared in the game crate is listed on the Entities page after a
+- [x] A behaviour declared in the game crate is listed on the Entities page after a
   build.
-- [ ] Documented with an example in `sample/`.
+- [x] Documented with an example in `sample/`.
+
+Design: `design/US-018.md`.
 
 #### US-019 · An Entities page for entity types, their properties and behaviours
 **Priority** P1 · **Status** Done · **Size** M · **Depends on** US-016
@@ -1222,6 +1227,131 @@ the game can move to the studio one piece at a time.
 Acceptance criteria
 - [ ] A script maps characters to tiles, collision and entities from a small config.
 - [ ] The game builds and plays from the imported rooms.
+
+#### US-134 · Background pixelizer: a picture made into a room background
+**Priority** P1 · **Status** Done · **Size** L · **Depends on** —
+**Touches** core, app, server, docs
+
+As an author, I want to bring in a picture (a painting, a render, a photo), frame
+it to a GBA background size and turn it into pixel art the build accepts as a room
+background, so that I can make backdrops without drawing them tile by tile.
+
+The pixel art converter is made for sprites: a square result, strokes, background
+removal, one palette. A background has other rules. Every 8 × 8 tile picks one of
+up to 16 palettes of 15 colours. The background shares the 1024 tiles and 16
+palettes with the room's tileset, and a tile that repeats counts once. A
+240 × 160 screen is already 600 tiles and 256 × 256 is 1024, so a picture only fits
+if the tool fits its colours tile by tile and reduces how many different tiles it has.
+
+Acceptance criteria
+- [x] A **Background pixelizer** card in Tools opens the tool. A picture comes in
+  the same ways as in the pixel art converter: Open…, Paste or Ctrl+V (⌘V), drop,
+  and From game.
+- [x] **Size** offers the screen (240 × 160), 256 × 256, 512 × 256, 256 × 512 and
+  512 × 512, or a custom width and height in multiples of 8 up to 512.
+- [x] **Framing**: *Fill* crops the picture to the size, *Fit* letterboxes it with a
+  chosen colour, *Stretch* ignores its shape. In Fill, dragging the view moves the
+  crop and a zoom slider scales it.
+- [x] **Pixel size** 1, 2, 4 or 8 draws the picture as blocks of that many screen pixels,
+  so it looks like pixel art at full size. Blocks line up with the 8 × 8 tiles.
+- [x] **Adjust** sets brightness, contrast, saturation and smoothing before the
+  colours are fitted, and the preview updates as a slider moves.
+- [x] **Palettes** (1 to 16) and **Colours per palette** (up to 15) are fitted tile by
+  tile: each tile uses one palette, and every colour is on the GBA's 5-bit grid.
+  **Dither** (none, ordered, diffusion) stays inside each tile's palette.
+- [x] **Tile limit** merges the most alike tiles until the picture has no more than
+  that many different tiles. The default leaves room for the tileset of the room
+  chosen in **Count with room**.
+- [x] The bar above the view shows tiles and palettes against 1024 and 16, alone or
+  with the chosen room's tileset and other background, counted as the room budget
+  counts them (amber from 90%, red past the limit).
+- [x] **Save to project** writes the PNG to `assets/backgrounds` by default. With
+  **Add to room**, it also sets it as a background of the chosen room, at a parallax
+  the author picks, as one change Undo reverses. **PNG** downloads it instead.
+- [x] Given any picture and the default settings, the result has no problems when
+  used alone as a room's background: `backgroundCost` gives at most 1024 tiles and
+  16 palettes, and codegen converts it. A fixture in `codegen/fixture/` checks that
+  Rust and TypeScript count it the same way.
+- [x] An MCP tool `background_convert` takes a PNG from the game folder and these
+  options, writes the result under `generated/backgrounds/` without replacing a
+  file, and answers with the size, the tile and palette counts and a picture.
+- [x] `docs/guide/tools.md` has a section for the tool, `docs/guide/agents.md`
+  lists the tool, and `docs/reference/limits.md` no longer says only that a photo
+  will not convert.
+
+Notes / open questions
+- Codegen accepts any size in multiples of 8 (`codegen/src/image.rs`), so the
+  240 × 160 preset needs no padding.
+- Palettes are fitted by grouping tiles by colour (k-means on each tile's colours),
+  then fitting each palette to its group. This can reuse `quantize` in
+  `core/src/pixelart.ts`.
+- Merging tiles could later also flip tiles to match (the GBA can flip a tile
+  horizontally or vertically for free) if the runtime's maps support it.
+- Split into US-134a (the picture made to fit, saved) and US-134b (tile limit, room
+  budget, Add to room, the MCP tool). Done through those two; pixel size became 1, 2,
+  4 or 8 so blocks line up with the tiles (decided in US-134a).
+
+#### US-134a · Background pixelizer: size, framing, adjustments and per-tile palettes
+**Priority** P1 · **Status** Done · **Size** M · **Depends on** —
+**Touches** core, app, codegen, docs
+
+As an author, I want to bring in a picture, frame it to a GBA background size and
+fit its colours tile by tile, so that I get a background the build accepts.
+
+Acceptance criteria
+- [x] A **Background pixelizer** card in Tools opens the tool. A picture comes in
+  the same ways as in the pixel art converter: Open…, Paste or Ctrl+V (⌘V), drop,
+  and From game.
+- [x] **Size** offers the screen (240 × 160), 256 × 256, 512 × 256, 256 × 512 and
+  512 × 512, or a custom width and height in multiples of 8 up to 512.
+- [x] **Framing**: *Fill* crops the picture to the size, *Fit* letterboxes it with a
+  chosen colour, *Stretch* ignores its shape. In Fill, dragging the view moves the
+  crop and a zoom slider scales it.
+- [x] **Pixel size** 1, 2, 4 or 8 draws the picture as blocks of that many screen
+  pixels, so it looks like pixel art at full size. Blocks line up with the 8 × 8
+  tiles. (Sizes 3, 5, 6 and 7 would cut blocks at tile borders, so they are not
+  offered.)
+- [x] **Adjust** sets brightness, contrast, saturation and smoothing before the
+  colours are fitted, and the preview updates as a slider moves.
+- [x] **Palettes** (1 to 16) and **Colours per palette** (up to 15) are fitted tile by
+  tile: each tile uses one palette, and every colour is on the GBA's 5-bit grid.
+  **Dither** (none, ordered, diffusion) stays inside each tile's palette. The
+  palette count the build gives the result is never more than **Palettes**.
+- [x] The bar above the view shows the result's tiles and palettes against 1024 and
+  16, counted as the build counts a background (amber from 90%, red past the
+  limit).
+- [x] **Save to project** writes the PNG to `assets/backgrounds` by default, asking
+  before it replaces a file. **PNG** downloads it instead.
+- [x] Given any picture at the screen size and default settings, the result has no
+  problems when used alone as a room's background: `backgroundCost` gives at most
+  1024 tiles and 16 palettes. A result added to `codegen/fixture/budget.json` shows
+  that codegen converts it and counts it the same way.
+- [x] `docs/guide/tools.md` has a section for the tool, and
+  `docs/reference/limits.md` says how a photo can be made to fit.
+
+#### US-134b · Background pixelizer: tile limit, room budget and Add to room
+**Priority** P1 · **Status** Done · **Size** M · **Depends on** US-134a
+**Touches** core, app, server, docs
+
+As an author, I want the pixelizer to keep a background within the tiles a room has
+left and put it in the room, so that large pictures fit beside the tileset.
+
+Acceptance criteria
+- [x] **Tile limit** merges the most alike tiles until the picture has no more than
+  that many different tiles. The default leaves room for the tileset of the room
+  chosen in **Count with room**.
+- [x] The readout can count the result with the chosen room's tileset and other
+  background, as the room budget counts them.
+- [x] **Add to room** also sets the saved PNG as a background of the chosen room, at
+  a parallax the author picks, as one change Undo reverses.
+- [x] Given any picture at any preset size and default settings, the result has no
+  problems when used alone as a room's background.
+- [x] An MCP tool `background_convert` takes a PNG from the game folder and the
+  tool's options, writes the result under `generated/backgrounds/` without
+  replacing a file, and answers with the size, the tile and palette counts and a
+  picture.
+- [x] `docs/guide/tools.md` covers the new controls; `docs/guide/agents.md` lists
+  the tool.
 
 ---
 

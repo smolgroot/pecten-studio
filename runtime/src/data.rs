@@ -396,6 +396,14 @@ impl<'a> World<'a> {
         }
     }
 
+    /// Whether entity type `kind` lists behaviour `number`: a few halves compared, no
+    /// entity read. A game checks this before running a behaviour of its own on an
+    /// entity, so the entities whose type does not have it cost next to nothing.
+    #[inline]
+    pub fn has_behaviour(&self, kind: u16, number: u16) -> bool {
+        self.behaviour_entries(kind).chunks_exact(2).any(|entry| entry[0] == number)
+    }
+
     /// An entity type's behaviour entries, as `[number, first property]` pairs of
     /// halves; empty when it has none.
     #[inline]
@@ -509,6 +517,14 @@ impl<'a> World<'a> {
     #[inline]
     pub fn entity_index(&self, room: usize, entity: usize) -> usize {
         self.room(room).first_entity() + entity
+    }
+
+    /// An entity by its number in the world, as [`World::entity_index`] gives it and a
+    /// live entity's `index` holds: how a game reaches the settings of its own
+    /// behaviours, which the runtime does not attach.
+    #[inline]
+    pub fn entity_at(&self, index: usize) -> Option<Entity<'_>> {
+        self.entities.get(index).map(|record| Entity::read(self, record))
     }
 
     /// These cells with a wall wherever the map has no room.

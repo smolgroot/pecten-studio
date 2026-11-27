@@ -117,7 +117,7 @@ It also reports an integer default past 32 bits as an error in `project.json`. T
 
 ## Behaviours {#behaviours}
 
-A behaviour is something an entity does that the runtime already knows how to do: patrol, hurt the player, be collected, open as a door. The list of behaviours and their properties is in [Behaviours](./making-a-game#the-behaviours).
+A behaviour is something an entity does: patrol, hurt the player, be collected, open as a door. Most are the runtime's, and the list of them and their properties is in [Behaviours](./making-a-game#the-behaviours). A game can also have [behaviours of its own](#game-behaviours).
 
 **Behaviours** lists the type's behaviours. Each is a card with its name, what it does, and a field for each of its properties:
 
@@ -130,6 +130,23 @@ A behaviour is something an entity does that the runtime already knows how to do
 **Add a behaviour…** below the cards lists the behaviours the type does not have, each with what it does. Pick one to add it at the end. A behaviour that shares a property with one the type has is listed but cannot be picked, with the reason, for example "Projectile (shares shot_speed with Shooter)": a type can have only one of them, so give shots a type of their own. A behaviour with a property of the same name as one of the type's own [properties](#properties) is listed but cannot be picked either: "Collectible (the type has its own property value)". Rename the property first. A type has at most 4 behaviours: once it has 4, every behaviour is listed but cannot be picked, with "the type has 4, the most it can have". The game keeps room for 4 behaviours on every entity while it runs, so each one more would cost every entity memory.
 
 A placed entity can set its own value for a behaviour's property; see [Values set on one entity](./rooms#entity-overrides). An entity that sets none follows the type.
+
+### Behaviours of your game's own {#game-behaviours}
+
+A behaviour written in the game's code is listed here once the game declares it and is built. The build writes the game's behaviours to `studio/behaviours.json`, and the studio reads them from there. A project without that file has only the runtime's.
+
+![The Entities page with the diamond selected: its Collectible card, then its Bob card marked game, with fields for bob_height and bob_period](/screenshots/entity-game-behaviour.png)
+
+- **Add a behaviour…** lists the game's behaviours after the runtime's, with "(game)" after the name, for example "Bob (game): Floats up and down around where it was placed."
+- On a type, a game behaviour's card has "· game" after its name. Hover it to see where it is written: in the game's `src/declarations.rs`.
+- Its card works as the runtime's do: a field for each property, in the range the game declares, the same rules on shared property names and the same limit of 4 a type.
+- In the [room panel](./rooms#entity-overrides), a placed entity can set its own values for it.
+
+The studio does not change a game behaviour: its name, what it does and its properties come from the game's code. To change one, change its declaration and build the game; the page shows the change once the build has written `studio/behaviours.json` again. If you take a behaviour out of the game's code, types that list it show it as a problem until you remove it from them.
+
+[Behaviours of your game's own](./making-a-game#game-behaviours) says how to write one, step by step, with the sample's `bob`, which makes its diamonds float.
+
+To try it in the sample, open the **Diamond** type: its behaviours are **Collectible** and **Bob · game**. Set `bob_height` to 8 and play the game: the diamonds rise and fall further.
 
 ## Undo {#undo}
 
