@@ -92,7 +92,7 @@ The toolbar along the top holds:
 | **Hitboxes**, **Collision**, **Camera**, **Rooms** | Draw over the game screen what the physics sees. Off by default. See [Overlays](#overlays). |
 | Sound | Turn sound on. Browsers require a click first. |
 | Entity list | Show the list of the player and the live entities beside the game, let you pick one on the game screen, and change its numbers while the game runs. On by default. See [Entities](#entities). |
-| Zoom | **Fit** scales the screen to the panel. The magnifiers draw it at 1× to 6×, whole game pixels to a screen pixel, so the picture stays sharp; the panel scrolls if it does not fit. Click the number to go back to **Fit**. Kept in this browser, with or without the handheld. |
+| Zoom | **Fit** scales the screen to the panel. The magnifiers, or the `-` and `+` keys, draw it at 1× to 6×, whole game pixels to a screen pixel, so the picture stays sharp; the panel scrolls if it does not fit. Click the number to go back to **Fit**. Kept in this browser, with or without the handheld. |
 | **Video memory** (chip) | Show the game's tiles, palettes, background maps and sprites under the screen. See [Video memory](#video-memory). |
 | Side panel | Put the entity list and video memory in a column beside the game, with its own scroll bar, so you can watch them while you play. Drag the column's edge to make it wider. Off, they sit under the game. On by default, and kept in this browser. |
 | Handheld | Draw a folding handheld around the screen. See [Handheld](#handheld). |

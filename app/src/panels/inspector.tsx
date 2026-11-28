@@ -148,7 +148,7 @@ function Details({ row, onChange }: { row: LiveRow; onChange: LiveChange }) {
  * click selects a row, as a click on the game screen does; the selected row opens,
  * with its numbers to change.
  */
-export function EntityList({ view, selected, onSelect, onChange, message }: { view: LiveView | null; selected: RowKey | null; onSelect: (key: RowKey | null) => void; onChange: LiveChange; message: string | null }) {
+export function EntityList({ view, selected, onSelect, onChange, message, fill }: { view: LiveView | null; selected: RowKey | null; onSelect: (key: RowKey | null) => void; onChange: LiveChange; message: string | null; /** Take the height it is given, as in the Play panel's side column. */ fill?: boolean }) {
   const list = useRef<HTMLDivElement>(null)
   // Bring a row picked on the game screen into view, once per pick.
   useEffect(() => {
@@ -204,7 +204,7 @@ export function EntityList({ view, selected, onSelect, onChange, message }: { vi
   })()
 
   return (
-    <Box ref={list} sx={{ flex: '0 1 280px', minWidth: 240, maxHeight: 480, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 1.5, p: 2, bgcolor: 'background.paper', borderRadius: 1, border: '1px solid #333' }}>
+    <Box ref={list} sx={{ ...(fill ? { flex: 1, minHeight: 0 } : { flex: '0 1 280px', maxHeight: 480 }), minWidth: 240, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 1.5, p: 2, bgcolor: 'background.paper', borderRadius: 1, border: '1px solid #333' }}>
       <Typography variant="body1" sx={{ fontWeight: 600 }}>Entities</Typography>
       {body}
     </Box>

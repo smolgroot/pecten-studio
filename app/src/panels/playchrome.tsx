@@ -155,6 +155,7 @@ export function ControlsLegend() {
     [<Key>Shift</Key>, 'Select'],
     [<Key>P</Key>, 'Pause'],
     [<><Key>,</Key><Key>.</Key></>, 'Step back / on'],
+    [<><Key>−</Key><Key>+</Key></>, 'Zoom'],
   ]
   return (
     <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', columnGap: 2, rowGap: 0.5, color: 'text.secondary', fontSize: ui(11) }}>

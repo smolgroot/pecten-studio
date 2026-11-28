@@ -577,6 +577,18 @@ export function PlayView() {
   useEffect(() => {
     const down = (event: KeyboardEvent, on: boolean) => {
       if (event.target instanceof HTMLElement && /^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName)) return
+      // + and - zoom the screen, from Fit (0) through 1× to 6×; plain keys only, so
+      // the browser's own Ctrl and Cmd zoom is left alone.
+      if (on && !event.ctrlKey && !event.metaKey && !event.altKey && /^[-+=_]$/.test(event.key)) {
+        event.preventDefault()
+        const zoomIn = event.key === '+' || event.key === '='
+        setZoomState((z) => {
+          const next = zoomIn ? (z === 0 ? 3 : Math.min(6, z + 1)) : z === 0 ? 2 : Math.max(1, z - 1)
+          remember('zoom', next)
+          return next
+        })
+        return
+      }
       const shortcut = on ? shortcutFor(event) : null
       if (shortcut) {
         event.preventDefault()
@@ -699,11 +711,11 @@ export function PlayView() {
           <IconButton size="small" aria-label="Video memory" aria-pressed={showVideo} onClick={toggleVideo} sx={{ color: showVideo ? 'primary.main' : undefined }}><MemoryIcon fontSize="small" /></IconButton>
         </Tooltip>
         <Box role="group" aria-label="Zoom" sx={{ display: 'flex', alignItems: 'center', bgcolor: '#111', borderRadius: '16px', px: 0.5 }}>
-          <Tooltip title="Zoom out"><span><IconButton size="small" aria-label="Zoom out" disabled={zoom === 1} onClick={() => setZoom(zoom === 0 ? 2 : zoom - 1)}><ZoomOutIcon fontSize="small" /></IconButton></span></Tooltip>
+          <Tooltip title={tip('Zoom out', '-')}><span><IconButton size="small" aria-label="Zoom out" disabled={zoom === 1} onClick={() => setZoom(zoom === 0 ? 2 : zoom - 1)}><ZoomOutIcon fontSize="small" /></IconButton></span></Tooltip>
           <Tooltip title={zoom === 0 ? 'Fitted to the panel: click for 1×' : 'Click to fit the panel'}>
             <Box component="button" onClick={() => setZoom(zoom === 0 ? 1 : 0)} sx={{ minWidth: 34, bgcolor: 'transparent', border: 0, color: 'text.primary', cursor: 'pointer', fontSize: ui(11), fontVariantNumeric: 'tabular-nums', fontFamily: 'inherit' }}>{zoom === 0 ? 'Fit' : `${zoom}×`}</Box>
           </Tooltip>
-          <Tooltip title="Zoom in"><span><IconButton size="small" aria-label="Zoom in" disabled={zoom === 6} onClick={() => setZoom(zoom === 0 ? 3 : zoom + 1)}><ZoomInIcon fontSize="small" /></IconButton></span></Tooltip>
+          <Tooltip title={tip('Zoom in', '+')}><span><IconButton size="small" aria-label="Zoom in" disabled={zoom === 6} onClick={() => setZoom(zoom === 0 ? 3 : zoom + 1)}><ZoomInIcon fontSize="small" /></IconButton></span></Tooltip>
         </Box>
         <Tooltip title={side ? 'Put the entity list and video memory under the game' : 'Put the entity list and video memory beside the game'}>
           <IconButton size="small" aria-label="Side panel" aria-pressed={side} onClick={() => setSide(!side)} sx={{ color: side ? 'primary.main' : undefined }}>{side ? <ViewSidebarOutlinedIcon fontSize="small" /> : <ViewAgendaOutlinedIcon fontSize="small" />}</IconButton>
@@ -800,7 +812,8 @@ export function PlayView() {
           </Box>
           <Box role="separator" aria-orientation="vertical" aria-label="Resize the side panel" onPointerDown={dragSide} sx={{ width: 5, flex: '0 0 auto', cursor: 'col-resize', bgcolor: '#111', touchAction: 'none', '&:hover': { bgcolor: 'primary.main' } }} />
           <Box sx={{ width: sideWidth, flex: '0 0 auto', minHeight: 0, overflow: 'auto', p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.5, bgcolor: '#1a1a1a' }}>
-            {showEntities && <Box><EntityList
+            {showEntities && <Box sx={{ flex: showVideo ? '0 0 60%' : 1, minHeight: 240, display: 'flex', flexDirection: 'column' }}><EntityList
+            fill
             view={live}
             selected={selected}
             onSelect={setSelected}
