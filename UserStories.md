@@ -99,7 +99,7 @@ Notes / open questions
 | US-021b | Edit a live entity's numbers while the game runs | E3 | P0 | Done | M |
 | US-022 | Debug overlays on the game screen | E3 | P0 | Done | M |
 | US-023 | Pause, step a frame, rewind | E3 | P1 | Done | M |
-| US-024 | VRAM, palette and OAM viewers | E3 | P1 | Proposed | M |
+| US-024 | VRAM, palette and OAM viewers | E3 | P1 | Done | M |
 | US-025 | Game log in the studio | E3 | P1 | Proposed | S |
 | US-026 | Frame time and CPU readout | E3 | P2 | Proposed | M |
 | US-030 | Palette and tile budgets while painting | E4 | P0 | Done | M |
@@ -131,6 +131,7 @@ Notes / open questions
 | US-134 | Background pixelizer: a picture made into a room background | E8 | P1 | Done | L |
 | US-134a | Background pixelizer: size, framing, adjustments and per-tile palettes | E8 | P1 | Done | M |
 | US-134b | Background pixelizer: tile limit, room budget and Add to room | E8 | P1 | Done | M |
+| US-135 | A clearer Play panel, with an optional handheld around the screen | E13 | P2 | Review | M |
 | US-080 | Project templates by genre | E9 | P1 | Proposed | L |
 | US-081 | Affine and Mode 7 backgrounds | E9 | P2 | Proposed | L |
 | US-082 | 8 bits per pixel tilesets | E9 | P3 | Proposed | M |
@@ -835,15 +836,15 @@ Acceptance criteria
 - [x] Rewind at least 10 seconds using emulator save states.
 
 #### US-024 · VRAM, palette and OAM viewers
-**Priority** P1 · **Status** Proposed · **Size** M · **Depends on** —
+**Priority** P1 · **Status** Done · **Size** M · **Depends on** —
 **Touches** app, Pecten core
 
 As a programmer, I want to see tile memory, the 32 palettes, the four background
 maps and the 128 sprites the game is using now, so that I can find graphics bugs.
 
 Acceptance criteria
-- [ ] One view per kind, updated while the game runs or paused.
-- [ ] Hovering a tile or sprite shows its index, palette and which asset it came
+- [x] One view per kind, updated while the game runs or paused.
+- [x] Hovering a tile or sprite shows its index, palette and which asset it came
   from where the debug map knows.
 
 #### US-025 · Game log in the studio
@@ -2023,3 +2024,32 @@ Acceptance criteria
   typing in a field, does not add a step per keypress.
 - [ ] In the desktop app, Alt+Left and Alt+Right (Cmd+[ and Cmd+] on macOS) do the
   same.
+
+#### US-135 · A clearer Play panel, with an optional handheld around the screen
+**Priority** P2 · **Status** Review · **Size** M · **Depends on** US-023
+**Touches** app, docs
+
+As an author, I want the Play panel's controls grouped by what they do, so that I
+find pause and step at a glance and the options I rarely change are out of the way;
+and I want to see my game in a handheld, as players will hold it.
+
+Acceptance criteria
+- [x] One toolbar: Play/Restart and Reset; step back, pause and step together;
+  Dev/Release as a switch; the four overlays as toggle buttons; sound, entity list
+  and handheld as icon buttons with tooltips naming their keys.
+- [x] Restart on rebuild, Patch on change and Live apply are in an options menu, each
+  with a line on what it does.
+- [x] A status bar under the game shows Running, Paused or Stopped, the ROM, and the
+  last patch.
+- [x] Before the game starts, a play button sits on the screen; a paused game says so
+  on the screen.
+- [x] The keys are shown as keycaps under the screen, and can be hidden.
+- [x] A folding handheld can be drawn around the screen, in four colours, off by
+  default except on touch devices. Its buttons can be pressed with a mouse or finger
+  and light up when held from the keyboard. The choice is kept per browser.
+- [x] The screen can be zoomed: fitted to the panel, or 1× to 6× in whole pixels, in
+  the plain view and the handheld alike, kept per browser.
+- [x] The entity list and video memory can sit in a resizable column beside the game
+  that scrolls on its own, so they stay in view while playing; or under it.
+- [ ] Screenshots of the Play panel are retaken.
+

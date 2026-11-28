@@ -9,20 +9,44 @@ import StopIcon from '@mui/icons-material/Stop'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Slider from '@mui/material/Slider'
+import IconButton from '@mui/material/IconButton'
+import ListItemIcon from '@mui/material/ListItemIcon'
+import ListItemText from '@mui/material/ListItemText'
+import ListSubheader from '@mui/material/ListSubheader'
+import Menu from '@mui/material/Menu'
+import MenuItem from '@mui/material/MenuItem'
+import ToggleButton from '@mui/material/ToggleButton'
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
+import Tooltip from '@mui/material/Tooltip'
+import CheckIcon from '@mui/icons-material/Check'
+import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined'
+import VolumeOffIcon from '@mui/icons-material/VolumeOff'
+import VolumeUpIcon from '@mui/icons-material/VolumeUp'
+import ViewListIcon from '@mui/icons-material/ViewList'
+import MemoryIcon from '@mui/icons-material/Memory'
+import SportsEsportsIcon from '@mui/icons-material/SportsEsports'
+import KeyboardIcon from '@mui/icons-material/Keyboard'
+import ZoomInIcon from '@mui/icons-material/ZoomIn'
+import ViewSidebarOutlinedIcon from '@mui/icons-material/ViewSidebarOutlined'
+import ViewAgendaOutlinedIcon from '@mui/icons-material/ViewAgendaOutlined'
+import ZoomOutIcon from '@mui/icons-material/ZoomOut'
 import Typography from '@mui/material/Typography'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { OVERLAYS, applyLive, drawShapes, indexSection, liveTaken, overlayShapes, pickAt, planLiveApply, readDebugMap, readLive, rowBox, rowKey, startAt, writeLive } from '@pecten-studio/core'
-import type { DebugMap, LiveView, Overlay, SectionIndex, StartSpot } from '@pecten-studio/core'
+import { OVERLAYS, applyLive, splitVideo, drawShapes, indexSection, liveTaken, overlayShapes, pickAt, planLiveApply, readDebugMap, readLive, rowBox, rowKey, startAt, writeLive } from '@pecten-studio/core'
+import type { DebugMap, LiveView, Overlay, SectionIndex, StartSpot, Video } from '@pecten-studio/core'
 import { api, fileUrl } from '../api.ts'
 import type { PatchResult, RomInfo, ToolchainReport } from '../api.ts'
 import { dataUseLine } from '../datause.ts'
-import { Checkbox } from '../fields.tsx'
 import { useStudio } from '../store.ts'
 import { ui } from '../theme.ts'
 import { EntityList } from './inspector.tsx'
 import type { RowKey } from './inspector.tsx'
 import { Message } from './views.tsx'
 import { RewindHistory, secondsBack, shortcutFor } from '../rewind.ts'
+import { VideoViewer } from './videoview.tsx'
+import type { VideoTab } from './videoview.tsx'
+import { ControlsLegend, Divider, SHELLS, Shell, remember, remembered } from './playchrome.tsx'
+import type { ShellColour } from './playchrome.tsx'
 
 /** What the entity list reads a ROM with: its debug map and level data, or why it cannot. */
 interface Inspectable {
@@ -183,8 +207,13 @@ interface Emulator {
   save_state: () => Uint8Array
   load_state: (data: Uint8Array) => void
   frame: () => Uint8Array
+  /** Missing from cores older than US-024. */
+  read_video?: () => Uint8Array
   free: () => void
 }
+
+/** Frames between reads of video memory while the game runs: ten a second is enough to watch. */
+const VIDEO_EVERY = 6
 
 /** What each overlay is called on its switch. */
 const OVERLAY_NAMES: Record<Overlay, string> = { hitboxes: 'Hitboxes', collision: 'Collision', camera: 'Camera', rooms: 'Rooms' }
@@ -202,24 +231,6 @@ function loadPecten(): Promise<PectenModule> {
   })()
   pecten.catch(() => (pecten = undefined))
   return pecten
-}
-
-function TouchButton({ label, bit, keys, update, round }: { label: string; bit: number; keys: React.RefObject<number>; update: () => void; round?: boolean }) {
-  const hold = (down: boolean) => {
-    keys.current = down ? keys.current | bit : keys.current & ~bit
-    update()
-  }
-  return (
-    <Box
-      onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); hold(true) }}
-      onPointerUp={() => hold(false)}
-      onPointerCancel={() => hold(false)}
-      onContextMenu={(event) => event.preventDefault()}
-      sx={{ touchAction: 'none', userSelect: 'none', display: 'grid', placeItems: 'center', minWidth: 48, height: 48, px: 1.5, bgcolor: '#333', border: '1px solid #555', borderRadius: round ? '50%' : '6px', fontSize: 13, color: 'text.primary', '&:active': { bgcolor: '#4c9ffe' } }}
-    >
-      {label}
-    </Box>
-  )
 }
 
 /**
@@ -282,12 +293,54 @@ export function PlayView() {
   const [paused, setPaused] = useState(false)
   const pausedRef = useRef(paused)
   pausedRef.current = paused
+  // Video memory viewers. See design/US-024.md.
+  const [showVideo, setShowVideo] = useState(false)
+  const showVideoRef = useRef(showVideo)
+  showVideoRef.current = showVideo
+  const [videoTab, setVideoTab] = useState<VideoTab>('tiles')
+  const [video, setVideo] = useState<{ video: Video; live: LiveView | null } | null>(null)
+  const videoCountdown = useRef(0)
+  const toggleVideo = () => {
+    const on = !showVideo
+    setShowVideo(on)
+    videoCountdown.current = 0
+    // Paused, no frame comes to fill it: read the one on the screen now.
+    const core = emulator.current
+    setVideo(on && core?.read_video ? { video: splitVideo(core.read_video()), live: liveRef.current } : null)
+  }
   const [timeline, setTimeline] = useState<{ frame: number; oldest: number; newest: number } | null>(null)
-  const toggleOverlay = (overlay: Overlay, on: boolean) => {
-    const next = new Set(overlays)
-    if (on) next.add(overlay)
-    else next.delete(overlay)
-    setOverlays(next)
+  // The handheld drawn around the screen, kept per browser.
+  const [shell, setShellState] = useState<boolean>(() => remembered('shell', touch))
+  const [shellColour, setShellColourState] = useState<ShellColour>(() => remembered('shellColour', 'graphite'))
+  // How big the screen is drawn: 0 fits the panel, else whole game pixels per pixel.
+  const [zoom, setZoomState] = useState<number>(() => remembered('zoom', 0))
+  const setZoom = (z: number) => { const next = Math.max(0, Math.min(6, z)); setZoomState(next); remember('zoom', next) }
+  // The entity list and video memory: in a column of their own beside the game, so
+  // they can be read while playing, or under it as before.
+  const [side, setSideState] = useState<boolean>(() => remembered('side', true))
+  const setSide = (on: boolean) => { setSideState(on); remember('side', on) }
+  const [sideWidth, setSideWidthState] = useState<number>(() => remembered('sideWidth', 380))
+  const dragSide = (event: React.PointerEvent<HTMLElement>) => {
+    const startX = event.clientX
+    const startW = sideWidth
+    const target = event.currentTarget
+    target.setPointerCapture(event.pointerId)
+    let last = startW
+    const move = (e: PointerEvent) => { last = Math.max(260, Math.min(1100, startW + startX - e.clientX)); setSideWidthState(last) }
+    const up = () => { target.removeEventListener('pointermove', move); target.removeEventListener('pointerup', up); remember('sideWidth', last) }
+    target.addEventListener('pointermove', move)
+    target.addEventListener('pointerup', up)
+  }
+  const [legend, setLegendState] = useState<boolean>(() => remembered('legend', true))
+  const setShell = (on: boolean) => { setShellState(on); remember('shell', on) }
+  const setShellColour = (colour: ShellColour) => { setShellColourState(colour); remember('shellColour', colour) }
+  const setLegend = (on: boolean) => { setLegendState(on); remember('legend', on) }
+  const [settings, setSettings] = useState<HTMLElement | null>(null)
+  /** The buttons held, for lighting them on the shell. */
+  const [held, setHeld] = useState(0)
+  const hold = (bit: number, down: boolean) => {
+    keys.current = down ? keys.current | bit : keys.current & ~bit
+    setHeld(keys.current)
   }
   const readWith = (bytes: Uint8Array) => {
     inspecting.current = inspectable(bytes)
@@ -400,8 +453,17 @@ export function PlayView() {
     const { map, section } = inspecting.current
     const listed = showEntitiesRef.current
     const drawn = overlaysRef.current
-    if (!map || (!listed && drawn.size === 0)) return
-    const view = readLive(core, map, section)
+    const viewing = showVideoRef.current && (pausedRef.current || --videoCountdown.current <= 0)
+    let view: LiveView | null = null
+    if (map && (listed || drawn.size > 0 || viewing)) view = readLive(core, map, section)
+    if (viewing) {
+      videoCountdown.current = VIDEO_EVERY
+      if (!core.read_video) {
+        setShowVideo(false)
+        setError('This copy of the emulator core cannot read video memory: run scripts/sync-pecten.sh with a newer Pecten core.')
+      } else setVideo({ video: splitVideo(core.read_video()), live: view })
+    }
+    if (!view || (!listed && drawn.size === 0)) return
     liveRef.current = view
     if (listed) setLive(view)
     if (drawn.size > 0) {
@@ -524,11 +586,15 @@ export function PlayView() {
       const bit = KEYS[event.code]
       if (bit === undefined || event.ctrlKey || event.metaKey || event.altKey) return
       keys.current = on ? keys.current | bit : keys.current & ~bit
+      setHeld(keys.current)
       event.preventDefault()
     }
     const onDown = (event: KeyboardEvent) => down(event, true)
     const onUp = (event: KeyboardEvent) => down(event, false)
-    const release = () => (keys.current = 0)
+    const release = () => {
+      keys.current = 0
+      setHeld(0)
+    }
     window.addEventListener('keydown', onDown)
     window.addEventListener('keyup', onUp)
     window.addEventListener('blur', release)
@@ -559,69 +625,159 @@ export function PlayView() {
       setError(`Sound is not available here: ${(e as Error).message}`)
     }
   }
-  const forceUpdate = () => undefined
 
   if (!rom) {
     return <Message>No ROM has been built yet. Run “Build dev” in the Build panel; the ROM path is set in Project settings.</Message>
   }
-  return (
-    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, p: 2, overflow: 'auto', bgcolor: '#161616' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', justifyContent: 'center' }}>
-        <Button variant="contained" startIcon={<PlayArrowIcon />} onClick={() => { startSpot.current = null; void start(rom) }}>{running ? 'Restart' : 'Play'}</Button>
-        <Button variant="outlined" startIcon={<RestartAltIcon />} disabled={!running} onClick={() => { startSpot.current = null; setRestarts((n) => n + 1); void start(rom) }}>Reset</Button>
-        {roms.dev && roms.release && (
-          <Button variant="outlined" onClick={() => { setMode(mode === 'dev' ? 'release' : 'dev'); setRunning(false) }}>ROM: {mode}</Button>
-        )}
-        <Button variant="outlined" startIcon={paused ? <PlayArrowIcon /> : <PauseIcon />} disabled={!running} onClick={() => control('pause')} title="P">{paused ? 'Resume' : 'Pause'}</Button>
-        <Button variant="outlined" startIcon={<SkipPreviousIcon />} disabled={!running || (paused && !!timeline && timeline.frame <= timeline.oldest)} onClick={() => control('back')} title="Comma">Step back</Button>
-        <Button variant="outlined" startIcon={<SkipNextIcon />} disabled={!running} onClick={() => control('step')} title="Full stop">Step</Button>
-        <Button variant="outlined" disabled={!running || sound} onClick={() => void enableSound()}>{sound ? 'Sound on' : 'Sound'}</Button>
-        <Checkbox checked={autoRestart} onChange={setAutoRestart}>Restart on rebuild</Checkbox>
-        <Checkbox checked={patchOnChange} onChange={setPatchOnChange}>Patch on change</Checkbox>
-        <Checkbox checked={liveApply} onChange={setLiveApply}>Live apply</Checkbox>
-        <Checkbox checked={showEntities} onChange={setShowEntities}>Entities</Checkbox>
-      </Box>
-      <Box role="group" aria-label="Overlays on the game screen" sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', justifyContent: 'center' }}>
-        <Typography variant="body2" color="text.secondary">Overlays</Typography>
-        {OVERLAYS.map((overlay) => (
-          <Checkbox key={overlay} checked={overlays.has(overlay)} onChange={(on) => toggleOverlay(overlay, on)}>{OVERLAY_NAMES[overlay]}</Checkbox>
-        ))}
-      </Box>
-      {overlays.size > 0 && !showEntities && inspectMessage && <Typography variant="body2" color="text.secondary">{inspectMessage}</Typography>}
-      <Typography variant="body2" color="text.secondary">{romPath} · {(rom.size / 1024).toFixed(0)} KB · built {new Date(romModified ?? 0).toLocaleTimeString()}</Typography>
-      {startNote && <Typography variant="body2" color="text.secondary">{startNote} Play or Reset starts from the start room.</Typography>}
-      {error && <Typography color="error" role="alert">{error}</Typography>}
-      {patch?.status === 'patched' && (
-        <Typography variant="body2" color="text.secondary">Patched in {patch.ms} ms · level data {patch.used.toLocaleString()} of {patch.capacity.toLocaleString()} bytes{applied ? ` · ${applied}` : ''}</Typography>
-      )}
-      {patch?.status === 'needs-build' && (
-        <Box role="status" sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', justifyContent: 'center' }}>
-          <Typography variant="body2" color="warning.main">Needs a build: {patch.reasons.join('; ')}.</Typography>
-          <Button size="small" variant="contained" disabled={building} onClick={() => void api.build(mode).catch((e: Error) => setError(e.message))}>Build {mode}</Button>
+  const state = !running ? 'Stopped' : paused ? 'Paused' : 'Running'
+  const stateColour = !running ? '#777' : paused ? '#f0b429' : '#5ee27a'
+  const restartFresh = () => { startSpot.current = null; void start(rom) }
+  const atOldest = paused && !!timeline && timeline.frame <= timeline.oldest
+  const tip = (title: string, key?: string) => (key ? <>{title} <Box component="span" sx={{ opacity: 0.7 }}>({key})</Box></> : title)
+  const screen = (
+    <Box sx={{ position: 'relative', width: '100%', height: '100%', bgcolor: '#000' }}>
+      <canvas
+        ref={canvas}
+        width={240}
+        height={160}
+        className="pixelated"
+        aria-label="Game screen: click a thing to select it in the entity list"
+        onClick={(event) => {
+          if (!showEntitiesRef.current || !liveRef.current) return
+          const box = event.currentTarget.getBoundingClientRect()
+          const row = pickAt(liveRef.current, Math.floor(((event.clientX - box.left) / box.width) * 240), Math.floor(((event.clientY - box.top) / box.height) * 160))
+          setSelected(row ? rowKey(row) : null)
+        }}
+        style={{ width: '100%', height: '100%', display: 'block', cursor: showEntities ? 'crosshair' : undefined }}
+      />
+      {!running && (
+        <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', bgcolor: 'rgba(0,0,0,.55)' }}>
+          <IconButton aria-label="Start the game" onClick={restartFresh} sx={{ width: 64, height: 64, bgcolor: 'primary.main', color: '#fff', '&:hover': { bgcolor: 'primary.dark' } }}>
+            <PlayArrowIcon sx={{ fontSize: 40 }} />
+          </IconButton>
         </Box>
       )}
-      {patch?.status === 'invalid' && <Typography variant="body2" color="error" role="alert">Not patched: {patch.problems.join('; ')}</Typography>}
-      {/* The list sits beside the screen when the panel is wide enough, else under it. */}
-      <Box sx={{ width: '100%', display: 'flex', gap: 2, flexWrap: 'wrap', justifyContent: 'center', alignItems: 'flex-start' }}>
-        <Box sx={{ flex: '1 1 360px', maxWidth: 720 }}>
-          <Box sx={{ aspectRatio: '3 / 2', bgcolor: '#000', border: '1px solid #333' }}>
-            <canvas
-              ref={canvas}
-              width={240}
-              height={160}
-              className="pixelated"
-              aria-label="Game screen: click a thing to select it in the entity list"
-              onClick={(event) => {
-                if (!showEntitiesRef.current || !liveRef.current) return
-                const box = event.currentTarget.getBoundingClientRect()
-                const row = pickAt(liveRef.current, Math.floor(((event.clientX - box.left) / box.width) * 240), Math.floor(((event.clientY - box.top) / box.height) * 160))
-                setSelected(row ? rowKey(row) : null)
-              }}
-              style={{ width: '100%', height: '100%', display: 'block', cursor: showEntities ? 'crosshair' : undefined }}
-            />
+      {paused && (
+        <Box sx={{ position: 'absolute', top: 6, right: 6, px: 0.75, py: '1px', borderRadius: '4px', bgcolor: 'rgba(0,0,0,.7)', color: '#f0b429', fontSize: ui(10), fontWeight: 600, letterSpacing: 1, pointerEvents: 'none' }}>PAUSED</Box>
+      )}
+    </Box>
+  )
+  return (
+    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', bgcolor: '#161616' }}>
+      {/* Toolbar: run, transport, what is drawn, and the options behind the cog. */}
+      <Box role="toolbar" aria-label="Play controls" sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.5, py: 0.75, flexWrap: 'wrap', borderBottom: '1px solid #111', bgcolor: '#1c1c1c' }}>
+        <Button variant="contained" size="small" startIcon={running ? <RestartAltIcon /> : <PlayArrowIcon />} onClick={restartFresh}>{running ? 'Restart' : 'Play'}</Button>
+        <Tooltip title="Reset the console: start again from power-on">
+          <span><IconButton size="small" aria-label="Reset" disabled={!running} onClick={() => { startSpot.current = null; setRestarts((n) => n + 1); void start(rom) }}><RestartAltIcon fontSize="small" /></IconButton></span>
+        </Tooltip>
+        <Divider />
+        <Box sx={{ display: 'flex', alignItems: 'center', bgcolor: '#111', borderRadius: '16px', px: 0.5 }}>
+          <Tooltip title={tip('Step back', ',')}><span><IconButton size="small" aria-label="Step back" disabled={!running || atOldest} onClick={() => control('back')}><SkipPreviousIcon fontSize="small" /></IconButton></span></Tooltip>
+          <Tooltip title={tip(paused ? 'Resume' : 'Pause', 'P')}>
+            <span><IconButton size="small" aria-label={paused ? 'Resume' : 'Pause'} disabled={!running} onClick={() => control('pause')} sx={{ color: paused ? '#f0b429' : undefined }}>{paused ? <PlayArrowIcon /> : <PauseIcon />}</IconButton></span>
+          </Tooltip>
+          <Tooltip title={tip('Step', '.')}><span><IconButton size="small" aria-label="Step" disabled={!running} onClick={() => control('step')}><SkipNextIcon fontSize="small" /></IconButton></span></Tooltip>
+        </Box>
+        {roms.dev && roms.release && (
+          <ToggleButtonGroup size="small" exclusive value={mode} aria-label="ROM" onChange={(_, value: 'dev' | 'release' | null) => { if (value) { setMode(value); setRunning(false) } }}>
+            <ToggleButton value="dev" sx={{ py: 0.25, px: 1 }}>Dev</ToggleButton>
+            <ToggleButton value="release" sx={{ py: 0.25, px: 1 }}>Release</ToggleButton>
+          </ToggleButtonGroup>
+        )}
+        <Divider />
+        <ToggleButtonGroup size="small" value={[...overlays]} aria-label="Overlays on the game screen" onChange={(_, value: Overlay[]) => setOverlays(new Set(value))}>
+          {OVERLAYS.map((overlay) => <ToggleButton key={overlay} value={overlay} sx={{ py: 0.25, px: 1 }}>{OVERLAY_NAMES[overlay]}</ToggleButton>)}
+        </ToggleButtonGroup>
+        <Box sx={{ flex: 1 }} />
+        <Tooltip title={sound ? 'Sound is on' : 'Turn sound on'}>
+          <span><IconButton size="small" aria-label="Sound" disabled={!running || sound} onClick={() => void enableSound()} sx={{ color: sound ? 'primary.main' : undefined }}>{sound ? <VolumeUpIcon fontSize="small" /> : <VolumeOffIcon fontSize="small" />}</IconButton></span>
+        </Tooltip>
+        <Tooltip title={showEntities ? 'Hide the entity list' : 'Show the entity list'}>
+          <IconButton size="small" aria-label="Entities" aria-pressed={showEntities} onClick={() => setShowEntities(!showEntities)} sx={{ color: showEntities ? 'primary.main' : undefined }}><ViewListIcon fontSize="small" /></IconButton>
+        </Tooltip>
+        <Tooltip title={showVideo ? 'Hide video memory' : 'Show video memory: tiles, palettes, background maps and sprites'}>
+          <IconButton size="small" aria-label="Video memory" aria-pressed={showVideo} onClick={toggleVideo} sx={{ color: showVideo ? 'primary.main' : undefined }}><MemoryIcon fontSize="small" /></IconButton>
+        </Tooltip>
+        <Box role="group" aria-label="Zoom" sx={{ display: 'flex', alignItems: 'center', bgcolor: '#111', borderRadius: '16px', px: 0.5 }}>
+          <Tooltip title="Zoom out"><span><IconButton size="small" aria-label="Zoom out" disabled={zoom === 1} onClick={() => setZoom(zoom === 0 ? 2 : zoom - 1)}><ZoomOutIcon fontSize="small" /></IconButton></span></Tooltip>
+          <Tooltip title={zoom === 0 ? 'Fitted to the panel: click for 1×' : 'Click to fit the panel'}>
+            <Box component="button" onClick={() => setZoom(zoom === 0 ? 1 : 0)} sx={{ minWidth: 34, bgcolor: 'transparent', border: 0, color: 'text.primary', cursor: 'pointer', fontSize: ui(11), fontVariantNumeric: 'tabular-nums', fontFamily: 'inherit' }}>{zoom === 0 ? 'Fit' : `${zoom}×`}</Box>
+          </Tooltip>
+          <Tooltip title="Zoom in"><span><IconButton size="small" aria-label="Zoom in" disabled={zoom === 6} onClick={() => setZoom(zoom === 0 ? 3 : zoom + 1)}><ZoomInIcon fontSize="small" /></IconButton></span></Tooltip>
+        </Box>
+        <Tooltip title={side ? 'Put the entity list and video memory under the game' : 'Put the entity list and video memory beside the game'}>
+          <IconButton size="small" aria-label="Side panel" aria-pressed={side} onClick={() => setSide(!side)} sx={{ color: side ? 'primary.main' : undefined }}>{side ? <ViewSidebarOutlinedIcon fontSize="small" /> : <ViewAgendaOutlinedIcon fontSize="small" />}</IconButton>
+        </Tooltip>
+        <Tooltip title={shell ? 'Hide the handheld' : 'Show the game in a handheld'}>
+          <IconButton size="small" aria-label="Handheld" aria-pressed={shell} onClick={() => setShell(!shell)} sx={{ color: shell ? 'primary.main' : undefined }}><SportsEsportsIcon fontSize="small" /></IconButton>
+        </Tooltip>
+        <Tooltip title="Play options">
+          <IconButton size="small" aria-label="Play options" onClick={(event) => setSettings(event.currentTarget)}><SettingsOutlinedIcon fontSize="small" /></IconButton>
+        </Tooltip>
+        <Menu anchorEl={settings} open={!!settings} onClose={() => setSettings(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
+          <ListSubheader sx={{ lineHeight: 2.5 }}>When the project changes</ListSubheader>
+          {([
+            ['Restart on rebuild', 'Start the new ROM when a build finishes', autoRestart, setAutoRestart],
+            ['Patch on change', 'Put saved level data into the ROM without a build', patchOnChange, setPatchOnChange],
+            ['Live apply', 'Give a patch to the running game instead of restarting', liveApply, setLiveApply],
+          ] as const).map(([label, hint, on, set]) => (
+            <MenuItem key={label} onClick={() => set(!on)} role="menuitemcheckbox" aria-checked={on}>
+              <ListItemIcon>{on && <CheckIcon fontSize="small" />}</ListItemIcon>
+              <ListItemText primary={label} secondary={hint} />
+            </MenuItem>
+          ))}
+          <ListSubheader sx={{ lineHeight: 2.5 }}>Look</ListSubheader>
+          <MenuItem onClick={() => setShell(!shell)} role="menuitemcheckbox" aria-checked={shell}>
+            <ListItemIcon>{shell && <CheckIcon fontSize="small" />}</ListItemIcon>
+            <ListItemText primary="Handheld around the screen" />
+          </MenuItem>
+          <Box sx={{ display: 'flex', gap: 1, px: 2, py: 1, pl: 7 }} role="radiogroup" aria-label="Handheld colour">
+            {(Object.keys(SHELLS) as ShellColour[]).map((colour) => (
+              <Tooltip key={colour} title={SHELLS[colour].name}>
+                <Box
+                  component="button"
+                  role="radio"
+                  aria-checked={shellColour === colour}
+                  aria-label={SHELLS[colour].name}
+                  onClick={() => { setShellColour(colour); setShell(true) }}
+                  sx={{ width: 22, height: 22, p: 0, borderRadius: '50%', cursor: 'pointer', bgcolor: SHELLS[colour].body, border: '2px solid', borderColor: shellColour === colour ? 'primary.main' : '#555' }}
+                />
+              </Tooltip>
+            ))}
           </Box>
+          <MenuItem onClick={() => setLegend(!legend)} role="menuitemcheckbox" aria-checked={legend}>
+            <ListItemIcon>{legend && <CheckIcon fontSize="small" />}</ListItemIcon>
+            <ListItemText primary="Keyboard controls under the screen" />
+          </MenuItem>
+        </Menu>
+      </Box>
+      {/* Notices: what happened to the last change, or what stopped the game. */}
+      {(error || startNote || patch?.status === 'needs-build' || patch?.status === 'invalid' || (overlays.size > 0 && !showEntities && inspectMessage)) && (
+        <Box sx={{ px: 2, py: 0.75, display: 'flex', flexDirection: 'column', gap: 0.5, borderBottom: '1px solid #111' }}>
+          {error && <Typography variant="body2" color="error" role="alert">{error}</Typography>}
+          {startNote && <Typography variant="body2" color="text.secondary">{startNote} Play or Reset starts from the start room.</Typography>}
+          {patch?.status === 'needs-build' && (
+            <Box role="status" sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+              <Typography variant="body2" color="warning.main">Needs a build: {patch.reasons.join('; ')}.</Typography>
+              <Button size="small" variant="contained" disabled={building} onClick={() => void api.build(mode).catch((e: Error) => setError(e.message))}>Build {mode}</Button>
+            </Box>
+          )}
+          {patch?.status === 'invalid' && <Typography variant="body2" color="error" role="alert">Not patched: {patch.problems.join('; ')}</Typography>}
+          {overlays.size > 0 && !showEntities && inspectMessage && <Typography variant="body2" color="text.secondary">{inspectMessage}</Typography>}
+        </Box>
+      )}
+      {/* Beside: the game and the side column scroll apart, so the lists stay in view. */}
+      {side && (showEntities || showVideo) ? (
+        <Box sx={{ flex: 1, minHeight: 0, display: 'flex' }}>
+          <Box sx={{ flex: 1, minWidth: 0, overflow: 'auto', p: 2, display: 'flex', justifyContent: 'center', alignItems: 'flex-start' }}>
+        <Box sx={{ ...(zoom === 0 ? { flex: '1 1 360px', maxWidth: shell ? 560 : 720 } : { flex: '0 0 auto', width: shell ? (240 * zoom * 320) / 240 : 240 * zoom + 2 }), display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+          {shell ? (
+            <Shell colour={shellColour} held={held} hold={hold} powered={running}>{screen}</Shell>
+          ) : (
+            <Box sx={{ aspectRatio: '3 / 2', border: '1px solid #333', borderRadius: '4px', overflow: 'hidden', boxShadow: '0 8px 24px rgba(0,0,0,.4)' }}>{screen}</Box>
+          )}
           {paused && timeline && (
-            <Box sx={{ mt: 1, px: 1 }}>
+            <Box sx={{ px: 1.5, py: 1, bgcolor: '#1c1c1c', border: '1px solid #2a2a2a', borderRadius: '6px' }}>
               <Slider
                 size="small"
                 min={timeline.oldest}
@@ -638,7 +794,62 @@ export function PlayView() {
               </Typography>
             </Box>
           )}
-          {overlays.has('camera') && camera && <Typography variant="body2" color="text.secondary" sx={{ mt: 1, fontVariantNumeric: 'tabular-nums' }}>Camera {camera.x}, {camera.y}: the cross is the middle of the view.</Typography>}
+          {overlays.has('camera') && camera && <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums', textAlign: 'center' }}>Camera {camera.x}, {camera.y}: the cross is the middle of the view.</Typography>}
+          {legend && <ControlsLegend />}
+        </Box>
+          </Box>
+          <Box role="separator" aria-orientation="vertical" aria-label="Resize the side panel" onPointerDown={dragSide} sx={{ width: 5, flex: '0 0 auto', cursor: 'col-resize', bgcolor: '#111', touchAction: 'none', '&:hover': { bgcolor: 'primary.main' } }} />
+          <Box sx={{ width: sideWidth, flex: '0 0 auto', minHeight: 0, overflow: 'auto', p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.5, bgcolor: '#1a1a1a' }}>
+            {showEntities && <Box><EntityList
+            view={live}
+            selected={selected}
+            onSelect={setSelected}
+            message={inspectMessage}
+            // Between frames, as the loop only steps on the display clock: the game uses it on its next frame.
+            onChange={(key, field, value) => {
+              const core = emulator.current
+              const map = inspecting.current.map
+              if (!core || !map) return 'the game is not running'
+              const problem = writeLive(core, map, key, field, value)?.problem ?? null
+              // A value the buttons do not replay: the frames before it are let go.
+              if (!problem) {
+                history.current?.restart()
+                if (pausedRef.current && history.current) showTimeline(history.current)
+              }
+              return problem
+            }}
+          /></Box>}
+            {showVideo && <VideoViewer video={video?.video ?? null} live={video?.live ?? null} tab={videoTab} onTab={setVideoTab} />}
+          </Box>
+        </Box>
+      ) : (
+        <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto', p: 2, display: 'flex', gap: 2, flexWrap: 'wrap', justifyContent: 'center', alignItems: 'flex-start' }}>
+        <Box sx={{ ...(zoom === 0 ? { flex: '1 1 360px', maxWidth: shell ? 560 : 720 } : { flex: '0 0 auto', width: shell ? (240 * zoom * 320) / 240 : 240 * zoom + 2 }), display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+          {shell ? (
+            <Shell colour={shellColour} held={held} hold={hold} powered={running}>{screen}</Shell>
+          ) : (
+            <Box sx={{ aspectRatio: '3 / 2', border: '1px solid #333', borderRadius: '4px', overflow: 'hidden', boxShadow: '0 8px 24px rgba(0,0,0,.4)' }}>{screen}</Box>
+          )}
+          {paused && timeline && (
+            <Box sx={{ px: 1.5, py: 1, bgcolor: '#1c1c1c', border: '1px solid #2a2a2a', borderRadius: '6px' }}>
+              <Slider
+                size="small"
+                min={timeline.oldest}
+                max={timeline.newest}
+                value={timeline.frame}
+                onChange={(_, value) => control(value as number)}
+                valueLabelDisplay="auto"
+                valueLabelFormat={(f) => secondsBack(f, timeline.newest)}
+                aria-label="Frames kept: drag to go back"
+                aria-valuetext={secondsBack(timeline.frame, timeline.newest)}
+              />
+              <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                Paused · {secondsBack(timeline.frame, timeline.newest)} · {((timeline.newest - timeline.oldest) / 59.73).toFixed(1)} s kept · Resume goes on from here, and drops the frames after it.
+              </Typography>
+            </Box>
+          )}
+          {overlays.has('camera') && camera && <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums', textAlign: 'center' }}>Camera {camera.x}, {camera.y}: the cross is the middle of the view.</Typography>}
+          {legend && <ControlsLegend />}
         </Box>
         {showEntities && (
           <EntityList
@@ -661,16 +872,28 @@ export function PlayView() {
             }}
           />
         )}
-      </Box>
-      <Typography variant="body2" color="text.secondary">Arrows move · X is A · Z is B · Enter is Start · Shift is Select · A and S are L and R · P pauses · . steps · , steps back</Typography>
-      {touch && (
-        <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', justifyContent: 'center' }}>
-          {([['◀', 32], ['▲', 64], ['▼', 128], ['▶', 16]] as const).map(([label, bit]) => <TouchButton key={bit} label={label} bit={bit} keys={keys} update={forceUpdate} />)}
-          <TouchButton label="B" bit={2} keys={keys} update={forceUpdate} round />
-          <TouchButton label="A" bit={1} keys={keys} update={forceUpdate} round />
-          <TouchButton label="Start" bit={8} keys={keys} update={forceUpdate} />
+        {showVideo && (
+          <Box sx={{ flexBasis: '100%', display: 'flex', justifyContent: 'center' }}>
+            <VideoViewer video={video?.video ?? null} live={video?.live ?? null} tab={videoTab} onTab={setVideoTab} />
+          </Box>
+        )}
         </Box>
       )}
+      {/* Status bar: the game's state, the ROM it runs, and the last change it took. */}
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 1.5, py: 0.5, borderTop: '1px solid #111', bgcolor: '#1c1c1c', color: 'text.secondary', fontSize: ui(11), fontVariantNumeric: 'tabular-nums', minWidth: 0 }}>
+        <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, color: 'text.primary' }}>
+          <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: stateColour, boxShadow: running && !paused ? `0 0 6px ${stateColour}` : undefined }} />
+          {state}
+        </Box>
+        <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }} title={romPath}>{romPath} · {(rom.size / 1024).toFixed(0)} KB · built {new Date(romModified ?? 0).toLocaleTimeString()}</Box>
+        <Box sx={{ flex: 1 }} />
+        {patch?.status === 'patched' && (
+          <Box component="span" sx={{ whiteSpace: 'nowrap' }}>Patched in {patch.ms} ms · level data {patch.used.toLocaleString()} of {patch.capacity.toLocaleString()} bytes{applied ? ` · ${applied}` : ''}</Box>
+        )}
+        {!legend && (
+          <Tooltip title="Show the keyboard controls"><IconButton size="small" aria-label="Keyboard controls" onClick={() => setLegend(true)}><KeyboardIcon sx={{ fontSize: 16 }} /></IconButton></Tooltip>
+        )}
+      </Box>
     </Box>
   )
 }

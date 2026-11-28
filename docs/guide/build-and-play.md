@@ -81,21 +81,28 @@ Open **Play** in the Project panel. It runs the built ROM on the [Pecten](https:
 
 ![Diamond Hands running in the Play panel](/screenshots/play.png)
 
+The toolbar along the top holds:
+
 | Control | What it does |
 | --- | --- |
-| **Play / Restart** | Load and run the ROM. |
+| **Play / Restart** | Load and run the ROM. Before the game starts, a play button on the screen does the same. |
 | **Reset** | Restart the game. |
-| **Pause / Resume** | Stop the game on the frame it is showing, or go on from there. Key `P`. See [Pause, step and rewind](#pause-step-and-rewind). |
-| **Step back** | Go back one frame. Key `,`. |
-| **Step** | Go forward one frame. Key `.`. |
-| **Sound** | Turn sound on. Browsers require a click first. |
-| **Restart on rebuild** | Restart by itself when the ROM is rebuilt. |
-| **Patch on change** | While the game runs, put each saved change to the level data into the ROM without a build. On by default. |
-| **Live apply** | Put a patched change into the game that is running, instead of restarting it. On by default. See [Live apply](#live-apply). |
-| **Entities** | Show the list of the player and the live entities beside the game, let you pick one on the game screen, and change its numbers while the game runs. On by default. See [Entities](#entities). |
-| **Overlays** | Four check boxes, **Hitboxes**, **Collision**, **Camera** and **Rooms**, that draw over the game screen what the physics sees. Off by default. See [Overlays](#overlays). |
+| **Step back**, **Pause / Resume**, **Step** | Go back one frame (key `,`), stop the game on the frame it is showing or go on from there (key `P`), go forward one frame (key `.`). See [Pause, step and rewind](#pause-step-and-rewind). |
+| **Dev / Release** | Which ROM to play, when both are built. |
+| **Hitboxes**, **Collision**, **Camera**, **Rooms** | Draw over the game screen what the physics sees. Off by default. See [Overlays](#overlays). |
+| Sound | Turn sound on. Browsers require a click first. |
+| Entity list | Show the list of the player and the live entities beside the game, let you pick one on the game screen, and change its numbers while the game runs. On by default. See [Entities](#entities). |
+| Zoom | **Fit** scales the screen to the panel. The magnifiers draw it at 1× to 6×, whole game pixels to a screen pixel, so the picture stays sharp; the panel scrolls if it does not fit. Click the number to go back to **Fit**. Kept in this browser, with or without the handheld. |
+| **Video memory** (chip) | Show the game's tiles, palettes, background maps and sprites under the screen. See [Video memory](#video-memory). |
+| Side panel | Put the entity list and video memory in a column beside the game, with its own scroll bar, so you can watch them while you play. Drag the column's edge to make it wider. Off, they sit under the game. On by default, and kept in this browser. |
+| Handheld | Draw a folding handheld around the screen. See [Handheld](#handheld). |
+| Options (cog) | **Restart on rebuild**: restart by itself when the ROM is rebuilt. **Patch on change**: while the game runs, put each saved change to the level data into the ROM without a build (on by default). **Live apply**: put a patched change into the running game instead of restarting it (on by default, see [Live apply](#live-apply)). Also the handheld's colour, and whether the keys are shown under the screen. |
 
-The panel names the ROM, its size and when it was built. On touch devices, on-screen buttons appear.
+The status bar at the bottom says whether the game is running, paused or stopped, names the ROM, its size and when it was built, and how the last change was patched in.
+
+### Handheld
+
+The handheld button draws the screen in a folding handheld, in one of four colours chosen in the options. Its D-pad, A, B, L, R, Start and Select can be pressed with the mouse or a finger, and light up when held from the keyboard. It is on by default on touch devices, where it gives you the buttons, and off elsewhere. The studio remembers the choice in this browser. The game's picture is the same either way.
 
 ### Pause, step and rewind
 
@@ -123,7 +130,7 @@ It needs a dev ROM built with this version of the studio. A release ROM has no d
 
 ### Patch on change
 
-While the game runs, each change you save to tiles, collision, entities and their properties, where rooms sit on the [world map](./world-map), or [physics](./physics) is written into the built ROM's level data in a fraction of a second. Nothing is compiled. With **Live apply** on, the change then goes into the game as it runs; otherwise the game restarts with it. Below the buttons the panel says how long it took, how much of the room for level data is used, and what became of the game, as "Patched in 64 ms · level data 10,700 of 14,796 bytes · Applied live."
+While the game runs, each change you save to tiles, collision, entities and their properties, where rooms sit on the [world map](./world-map), or [physics](./physics) is written into the built ROM's level data in a fraction of a second. Nothing is compiled. With **Live apply** on, the change then goes into the game as it runs; otherwise the game restarts with it. The status bar says how long it took, how much of the room for level data is used, and what became of the game, as "Patched in 64 ms · level data 10,700 of 14,796 bytes · Applied live."
 
 Some changes are compiled into the game, so only a build brings them in. The panel then shows "Needs a build:" with the reasons, and a **Build dev** button (**Build release** when the release ROM is shown). These need a build:
 
@@ -166,7 +173,7 @@ Both ways need **Restart on rebuild** on. With it off, the running game is left 
 
 ### Entities
 
-While a dev ROM runs, the **Entities** list beside the game screen shows the player and every live entity, updated every frame. When the panel is narrow, the list sits under the screen. Untick **Entities** to hide it.
+While a dev ROM runs, the **Entities** list beside the game screen shows the player and every live entity, updated every frame. When the panel is narrow, the list sits under the screen. The entity list button in the toolbar hides it.
 
 ![The Play panel with the entity list beside the game, a coin picked on the screen and its row open](/screenshots/play-entities.png)
 
@@ -249,7 +256,7 @@ Changing numbers works on dev ROMs only, as the list does. It costs the game 20 
 
 ### Overlays
 
-Under the buttons, the **Overlays** row has four check boxes that draw what the physics sees over the game screen. Each is its own switch, and all are off by default. They do not need the **Entities** list to be open.
+In the toolbar, four toggle buttons draw what the physics sees over the game screen. Each is its own switch, and all are off by default. They do not need the **Entities** list to be open.
 
 ![The Play panel with the four overlays on: hitboxes, collision cells, the camera's cross and room borders drawn over the game screen](/screenshots/play-overlays.png)
 
@@ -267,6 +274,25 @@ The studio draws the overlays into each picture the emulator makes. The GBA scre
 **Collision** shows the cells in the running ROM's level data, which are the ones the physics reads. A change you made shows once it is in the game, by a [patch](#patch-on-change) or a build. The [map editor's](./rooms) own collision overlay shows the project as it is now. **Collision** and **Rooms** need the ROM's level data section; a ROM whose game never reads its level data (see [How the studio knows](#how-the-studio-knows)) has none, so it shows only the player's box and the camera.
 
 Overlays work on dev ROMs only, as the [Entities](#entities) list does, because they read the game's memory through the [debug map](../reference/debug-map). On a release ROM the panel says "This ROM has no debug map, as release builds do not: play the dev ROM to see its entities." under the check boxes when the **Entities** list is hidden; with the list shown, the list says it.
+
+### Video memory
+
+The **Video memory** button (a chip) in the toolbar opens four views under the game screen, as tabs: **Tiles**, **Palettes**, **Backgrounds** and **Sprites**. They show what the GBA holds in video memory on the frame you see. They update ten times a second while the game runs, and on every step and every move of the slider while it is [paused](#pause-step-and-rewind).
+
+![The Tiles view: background tiles in video memory, 32 a row, with the maps shown as dotted tiles](/screenshots/play-video-tiles.png)
+
+| View | What it shows |
+| --- | --- |
+| **Tiles** | The tiles in video memory, 32 a row. **Area** picks background tiles (from 0x06000000) or sprite tiles (from 0x06010000). **Palette** is **As used** by default, which draws each tile in the palette the game draws it with on this frame, or one of banks 0 to 15. **8 bits a pixel** reads the tiles as 256-colour tiles. Background maps live in the same memory as background tiles, so the part of it holding maps shows as dotted tiles. |
+| **Palettes** | The 16 background palettes above and the 16 sprite palettes below, one row each. Colour 0 of each is transparent. |
+| **Backgrounds** | Choose a layer, **BG0** to **BG3**, to see its whole map, with the screen outlined where the layer is scrolled to. A line above it says whether the layer is on, its priority, size, bits a pixel, where its tiles and map are, and its scroll. Affine and bitmap layers are not drawn, and the view says so. |
+| **Sprites** | Each sprite on screen drawn alone and numbered. **Hidden ones too** adds the ones the game has hidden. The line above says how many of the GBA's 128 sprites are shown and whether sprite tiles are laid out 1D or 2D. |
+
+![The Sprites view of a paused game: each sprite drawn alone and numbered, with the player's sprite pointed at](/screenshots/play-video-sprites.png)
+
+Point at a tile, a colour or a sprite to see one line about it above the views: its number, address, palette and flips, and where it came from. The studio finds a tile in a tileset, a room background or a frame of a sprite sheet by its colours, in any palette and flipped too. Sheets drawn in `.aseprite` files are not matched. For a sprite, the line also names the entity or the player it is drawn over, read through the [debug map](../reference/debug-map), so this part needs a dev ROM. A tile the studio cannot find says "not found in the project's pictures".
+
+The views only read the emulator's memory. They add nothing to the ROM and cost the game nothing on the GBA. They need an emulator core that can read video memory; with an older core, the panel says to run `scripts/sync-pecten.sh` to update it.
 
 ### Keyboard
 

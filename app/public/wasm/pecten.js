@@ -122,6 +122,17 @@ export class WasmEmulator {
         return v1;
     }
     /**
+     * Palette RAM, VRAM, OAM and the display registers in one copy, for a debugger;
+     * see `GbaCore::read_video` for the layout.
+     * @returns {Uint8Array}
+     */
+    read_video() {
+        const ret = wasm.wasmemulator_read_video(this.__wbg_ptr);
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+    /**
      * Snapshot of the machine for `load_state`; see `GbaCore::save_state` for what it covers.
      * @returns {Uint8Array}
      */
