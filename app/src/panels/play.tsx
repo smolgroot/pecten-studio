@@ -1,10 +1,14 @@
 // Build and Play: run the project's build, read its log, and play the ROM it made in
 // the browser on the Pecten emulator core.
 import PlayArrowIcon from '@mui/icons-material/PlayArrow'
+import PauseIcon from '@mui/icons-material/Pause'
 import RestartAltIcon from '@mui/icons-material/RestartAlt'
+import SkipNextIcon from '@mui/icons-material/SkipNext'
+import SkipPreviousIcon from '@mui/icons-material/SkipPrevious'
 import StopIcon from '@mui/icons-material/Stop'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
+import Slider from '@mui/material/Slider'
 import Typography from '@mui/material/Typography'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { OVERLAYS, applyLive, drawShapes, indexSection, liveTaken, overlayShapes, pickAt, planLiveApply, readDebugMap, readLive, rowBox, rowKey, startAt, writeLive } from '@pecten-studio/core'
@@ -18,6 +22,7 @@ import { ui } from '../theme.ts'
 import { EntityList } from './inspector.tsx'
 import type { RowKey } from './inspector.tsx'
 import { Message } from './views.tsx'
+import { RewindHistory, secondsBack, shortcutFor } from '../rewind.ts'
 
 /** What the entity list reads a ROM with: its debug map and level data, or why it cannot. */
 interface Inspectable {
@@ -175,6 +180,9 @@ interface Emulator {
   read_ram: (addr: number, len: number) => Uint8Array
   write_ram: (addr: number, data: Uint8Array) => void
   patch_rom: (offset: number, data: Uint8Array) => void
+  save_state: () => Uint8Array
+  load_state: (data: Uint8Array) => void
+  frame: () => Uint8Array
   free: () => void
 }
 
@@ -269,6 +277,12 @@ export function PlayView() {
   const overlaysRef = useRef(overlays)
   overlaysRef.current = overlays
   const [camera, setCamera] = useState<{ x: number; y: number } | null>(null)
+  // Pause, step and rewind: the frames of the last 12 seconds. See design/US-023.md.
+  const history = useRef<RewindHistory | null>(null)
+  const [paused, setPaused] = useState(false)
+  const pausedRef = useRef(paused)
+  pausedRef.current = paused
+  const [timeline, setTimeline] = useState<{ frame: number; oldest: number; newest: number } | null>(null)
   const toggleOverlay = (overlay: Overlay, on: boolean) => {
     const next = new Set(overlays)
     if (on) next.add(overlay)
@@ -307,6 +321,9 @@ export function PlayView() {
         }
         setStartNote(`Started in room “${spot.room}” at ${spot.x}, ${spot.y}.`)
       } else setStartNote(null)
+      history.current = new RewindHistory(emulator.current)
+      setPaused(false)
+      setTimeline(null)
       setRunning(true)
     } catch (e) {
       setError((e as Error).message)
@@ -332,6 +349,9 @@ export function PlayView() {
         return start(info)
       }
       const generation = applyLive(core, plan)
+      // The frames before do not replay on the new data.
+      history.current?.restart()
+      if (pausedRef.current && history.current) showTimeline(history.current)
       loadedBytes.current = bytes
       // Entities may have new numbers, types or properties: name them from the new data.
       readWith(bytes)
@@ -371,10 +391,74 @@ export function PlayView() {
     if (building) setPatch(null)
   }, [building])
 
+  // A frame on the screen with the entity list and overlays read from it: after the
+  // loop runs, and after a step or a seek while paused.
+  const present = (core: Emulator, frame: Uint8ClampedArray<ArrayBuffer>) => {
+    const context2d = canvas.current?.getContext('2d')
+    if (!context2d) return
+    context2d.putImageData(new ImageData(frame, 240, 160), 0, 0)
+    const { map, section } = inspecting.current
+    const listed = showEntitiesRef.current
+    const drawn = overlaysRef.current
+    if (!map || (!listed && drawn.size === 0)) return
+    const view = readLive(core, map, section)
+    liveRef.current = view
+    if (listed) setLive(view)
+    if (drawn.size > 0) {
+      // Painted into the picture of this frame, which the next one replaces whole.
+      drawShapes(frame, overlayShapes(view, section, drawn))
+      context2d.putImageData(new ImageData(frame, 240, 160), 0, 0)
+    }
+    setCamera(drawn.has('camera') && view.state === 'running' ? (last) => (last && last.x === view.camera.x && last.y === view.camera.y ? last : { ...view.camera }) : null)
+    const row = listed && view.state === 'running' ? view.rows.find((r) => rowKey(r) === selectedRef.current) : undefined
+    if (row && view.state === 'running') {
+      // The selected one's box, outlined on the screen so a pick can be seen.
+      const [x, y, w, h] = rowBox(row)
+      context2d.strokeStyle = '#4c9ffe'
+      context2d.strokeRect(x - view.camera.x + 0.5, y - view.camera.y + 0.5, Math.max(w - 1, 1), Math.max(h - 1, 1))
+    }
+  }
+  const presentRef = useRef(present)
+  presentRef.current = present
+
+  // Pause, step and step back, between frames as everything here is.
+  const showTimeline = (h: RewindHistory) => setTimeline({ frame: h.frame, oldest: h.oldest, newest: h.newest })
+  const control = useCallback((what: 'pause' | 'step' | 'back' | number) => {
+    const core = emulator.current
+    const h = history.current
+    if (!core || !h) return
+    if (what === 'pause') {
+      const pausing = !pausedRef.current
+      pausedRef.current = pausing
+      setPaused(pausing)
+      if (pausing) showTimeline(h)
+      else setTimeline(null)
+      // The worklet plays what it was sent; nothing more is sent while paused.
+      core.take_audio_samples()
+      return
+    }
+    pausedRef.current = true
+    setPaused(true)
+    try {
+      let pixels: Uint8Array | { problem: string }
+      // Forward through frames kept replays them; past the newest, a new frame with the buttons held.
+      if (what === 'step' && h.frame < h.newest) pixels = h.seek(h.frame + 1)
+      else if (what === 'step') {
+        pixels = h.step(keys.current)
+        core.take_audio_samples()
+      } else pixels = h.seek(what === 'back' ? h.frame - 1 : what)
+      if ('problem' in pixels) return
+      presentRef.current(core, new Uint8ClampedArray(pixels))
+      showTimeline(h)
+    } catch (e) {
+      setError(`The emulator stopped: ${(e as Error).message}`)
+      setRunning(false)
+    }
+  }, [])
+
   // The frame loop, paced by the display clock at the console's 59.73 Hz.
   useEffect(() => {
     if (!running) return
-    const context2d = canvas.current!.getContext('2d')!
     let next = performance.now()
     let request = 0
     const tick = (now: number) => {
@@ -383,10 +467,12 @@ export function PlayView() {
         try {
           let stepped = 0
           let frame: Uint8ClampedArray<ArrayBuffer> | null = null
-          for (let n = 0; n < 4 && now >= next - 2; n++) {
+          const present = presentRef.current
+          // Paused, the clock is held so Resume does not catch up.
+          if (pausedRef.current) next = now + GBA_FRAME_MS
+          for (let n = 0; n < 4 && !pausedRef.current && now >= next - 2; n++) {
             stepped++
-            core.set_pressed_keys(keys.current)
-            const pixels = core.step_frame()
+            const pixels = history.current!.step(keys.current)
             const pending = pendingLive.current
             if (pending) {
               if (liveTaken(core, pending.map, pending.generation)) {
@@ -402,7 +488,6 @@ export function PlayView() {
               }
             }
             frame = new Uint8ClampedArray(pixels)
-            context2d.putImageData(new ImageData(frame, 240, 160), 0, 0)
             const samples = core.take_audio_samples()
             if (audio.current && samples.length) {
               const floats = new Float32Array(samples.length)
@@ -412,29 +497,9 @@ export function PlayView() {
             next += GBA_FRAME_MS
           }
           if (now - next > 250) next = now
-          // The list and the overlays, read once the frames due are done: one read a
-          // frame at the console's pace, and React sees only the last of a catch-up.
-          const { map, section } = inspecting.current
-          const listed = showEntitiesRef.current
-          const drawn = overlaysRef.current
-          if (stepped && map && (listed || drawn.size > 0) && emulator.current === core) {
-            const view = readLive(core, map, section)
-            liveRef.current = view
-            if (listed) setLive(view)
-            if (frame && drawn.size > 0) {
-              // Painted into the picture of this frame, which the next one replaces whole.
-              drawShapes(frame, overlayShapes(view, section, drawn))
-              context2d.putImageData(new ImageData(frame, 240, 160), 0, 0)
-            }
-            setCamera(drawn.has('camera') && view.state === 'running' ? (last) => (last && last.x === view.camera.x && last.y === view.camera.y ? last : { ...view.camera }) : null)
-            const row = listed && view.state === 'running' ? view.rows.find((r) => rowKey(r) === selectedRef.current) : undefined
-            if (row && view.state === 'running') {
-              // The selected one's box, outlined on the screen so a pick can be seen.
-              const [x, y, w, h] = rowBox(row)
-              context2d.strokeStyle = '#4c9ffe'
-              context2d.strokeRect(x - view.camera.x + 0.5, y - view.camera.y + 0.5, Math.max(w - 1, 1), Math.max(h - 1, 1))
-            }
-          }
+          // Shown once the frames due are done: one read a frame at the console's
+          // pace, and React sees only the last of a catch-up.
+          if (stepped && frame && emulator.current === core) present(core, frame)
         } catch (e) {
           setError(`The emulator stopped: ${(e as Error).message}`)
           setRunning(false)
@@ -449,9 +514,15 @@ export function PlayView() {
 
   useEffect(() => {
     const down = (event: KeyboardEvent, on: boolean) => {
+      if (event.target instanceof HTMLElement && /^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName)) return
+      const shortcut = on ? shortcutFor(event) : null
+      if (shortcut) {
+        event.preventDefault()
+        control(shortcut)
+        return
+      }
       const bit = KEYS[event.code]
       if (bit === undefined || event.ctrlKey || event.metaKey || event.altKey) return
-      if (event.target instanceof HTMLElement && /^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName)) return
       keys.current = on ? keys.current | bit : keys.current & ~bit
       event.preventDefault()
     }
@@ -470,7 +541,7 @@ export function PlayView() {
       void audio.current?.context.close()
       audio.current = null
     }
-  }, [])
+  }, [control])
 
   const enableSound = async () => {
     const core = emulator.current
@@ -501,6 +572,9 @@ export function PlayView() {
         {roms.dev && roms.release && (
           <Button variant="outlined" onClick={() => { setMode(mode === 'dev' ? 'release' : 'dev'); setRunning(false) }}>ROM: {mode}</Button>
         )}
+        <Button variant="outlined" startIcon={paused ? <PlayArrowIcon /> : <PauseIcon />} disabled={!running} onClick={() => control('pause')} title="P">{paused ? 'Resume' : 'Pause'}</Button>
+        <Button variant="outlined" startIcon={<SkipPreviousIcon />} disabled={!running || (paused && !!timeline && timeline.frame <= timeline.oldest)} onClick={() => control('back')} title="Comma">Step back</Button>
+        <Button variant="outlined" startIcon={<SkipNextIcon />} disabled={!running} onClick={() => control('step')} title="Full stop">Step</Button>
         <Button variant="outlined" disabled={!running || sound} onClick={() => void enableSound()}>{sound ? 'Sound on' : 'Sound'}</Button>
         <Checkbox checked={autoRestart} onChange={setAutoRestart}>Restart on rebuild</Checkbox>
         <Checkbox checked={patchOnChange} onChange={setPatchOnChange}>Patch on change</Checkbox>
@@ -546,6 +620,24 @@ export function PlayView() {
               style={{ width: '100%', height: '100%', display: 'block', cursor: showEntities ? 'crosshair' : undefined }}
             />
           </Box>
+          {paused && timeline && (
+            <Box sx={{ mt: 1, px: 1 }}>
+              <Slider
+                size="small"
+                min={timeline.oldest}
+                max={timeline.newest}
+                value={timeline.frame}
+                onChange={(_, value) => control(value as number)}
+                valueLabelDisplay="auto"
+                valueLabelFormat={(f) => secondsBack(f, timeline.newest)}
+                aria-label="Frames kept: drag to go back"
+                aria-valuetext={secondsBack(timeline.frame, timeline.newest)}
+              />
+              <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                Paused · {secondsBack(timeline.frame, timeline.newest)} · {((timeline.newest - timeline.oldest) / 59.73).toFixed(1)} s kept · Resume goes on from here, and drops the frames after it.
+              </Typography>
+            </Box>
+          )}
           {overlays.has('camera') && camera && <Typography variant="body2" color="text.secondary" sx={{ mt: 1, fontVariantNumeric: 'tabular-nums' }}>Camera {camera.x}, {camera.y}: the cross is the middle of the view.</Typography>}
         </Box>
         {showEntities && (
@@ -559,12 +651,18 @@ export function PlayView() {
               const core = emulator.current
               const map = inspecting.current.map
               if (!core || !map) return 'the game is not running'
-              return writeLive(core, map, key, field, value)?.problem ?? null
+              const problem = writeLive(core, map, key, field, value)?.problem ?? null
+              // A value the buttons do not replay: the frames before it are let go.
+              if (!problem) {
+                history.current?.restart()
+                if (pausedRef.current && history.current) showTimeline(history.current)
+              }
+              return problem
             }}
           />
         )}
       </Box>
-      <Typography variant="body2" color="text.secondary">Arrows move · X is A · Z is B · Enter is Start · Shift is Select · A and S are L and R</Typography>
+      <Typography variant="body2" color="text.secondary">Arrows move · X is A · Z is B · Enter is Start · Shift is Select · A and S are L and R · P pauses · . steps · , steps back</Typography>
       {touch && (
         <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', justifyContent: 'center' }}>
           {([['◀', 32], ['▲', 64], ['▼', 128], ['▶', 16]] as const).map(([label, bit]) => <TouchButton key={bit} label={label} bit={bit} keys={keys} update={forceUpdate} />)}

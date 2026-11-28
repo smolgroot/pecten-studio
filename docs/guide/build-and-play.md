@@ -85,6 +85,9 @@ Open **Play** in the Project panel. It runs the built ROM on the [Pecten](https:
 | --- | --- |
 | **Play / Restart** | Load and run the ROM. |
 | **Reset** | Restart the game. |
+| **Pause / Resume** | Stop the game on the frame it is showing, or go on from there. Key `P`. See [Pause, step and rewind](#pause-step-and-rewind). |
+| **Step back** | Go back one frame. Key `,`. |
+| **Step** | Go forward one frame. Key `.`. |
 | **Sound** | Turn sound on. Browsers require a click first. |
 | **Restart on rebuild** | Restart by itself when the ROM is rebuilt. |
 | **Patch on change** | While the game runs, put each saved change to the level data into the ROM without a build. On by default. |
@@ -93,6 +96,22 @@ Open **Play** in the Project panel. It runs the built ROM on the [Pecten](https:
 | **Overlays** | Four check boxes, **Hitboxes**, **Collision**, **Camera** and **Rooms**, that draw over the game screen what the physics sees. Off by default. See [Overlays](#overlays). |
 
 The panel names the ROM, its size and when it was built. On touch devices, on-screen buttons appear.
+
+### Pause, step and rewind
+
+**Pause** stops the game on the frame it is showing. **Step** runs one frame, with the buttons you hold, and stops again. **Step back** goes back one frame. Both pause the game first if it is running.
+
+![The Play panel paused a second back, with Resume, Step back and Step, and the timeline of the frames kept under the screen](/screenshots/play-paused.png)
+
+While the game runs, the studio keeps its last 12 seconds or so of frames. When it is paused, a slider under the screen covers those frames: drag it to go back to any of them. The line under it says where you are, for example "Paused · −2 frames · 4.2 s kept · Resume goes on from here, and drops the frames after it."
+
+- **Step** inside the frames kept shows the next one as it was. At the newest frame, it runs a new one with the buttons you hold.
+- **Resume** goes on from the frame shown. The frames after it are dropped, and the game plays on with what you press.
+- The frames kept start again when you press **Play / Restart** or **Reset**, when the game restarts after a rebuild, when a change is [applied live](#live-apply), and when you change a number in the [Entities](#entities) list.
+
+`P`, `,` and `.` do nothing while a text field has focus, so you can type them in the Entities list.
+
+Rewind keeps the frames in the studio, which uses about 14 MB of memory for them. Nothing is added to the ROM, and it costs the game nothing on the GBA.
 
 ### Play from here
 
@@ -259,6 +278,9 @@ Overlays work on dev ROMs only, as the [Entities](#entities) list does, because 
 | `Enter` | Start |
 | `Shift` | Select |
 | `A` / `S` | L / R |
+| `P` | Pause or resume (studio) |
+| `.` | Step one frame (studio) |
+| `,` | Step back one frame (studio) |
 
 ::: tip
 In the desktop app, the game pauses while its project's tab is hidden.

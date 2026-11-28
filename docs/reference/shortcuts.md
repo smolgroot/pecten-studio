@@ -56,6 +56,11 @@
 | `Enter` | Start |
 | `Shift` | Select |
 | `A` / `S` | L / R |
+| `P` | Pause or resume |
+| `.` | Step one frame |
+| `,` | Step back one frame |
+
+These three are ignored while a text field has focus.
 
 ## Entities list
 

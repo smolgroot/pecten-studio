@@ -98,7 +98,7 @@ Notes / open questions
 | US-021a | Live entity list and selecting on the game screen | E3 | P0 | Done | M |
 | US-021b | Edit a live entity's numbers while the game runs | E3 | P0 | Done | M |
 | US-022 | Debug overlays on the game screen | E3 | P0 | Done | M |
-| US-023 | Pause, step a frame, rewind | E3 | P1 | Proposed | M |
+| US-023 | Pause, step a frame, rewind | E3 | P1 | Done | M |
 | US-024 | VRAM, palette and OAM viewers | E3 | P1 | Proposed | M |
 | US-025 | Game log in the studio | E3 | P1 | Proposed | S |
 | US-026 | Frame time and CPU readout | E3 | P2 | Proposed | M |
@@ -824,15 +824,15 @@ Decided (the open questions, settled when the story was built; see `design/US-02
 - The overlays read the live view themselves: they do not need the Entities list open.
 
 #### US-023 · Pause, step a frame, rewind
-**Priority** P1 · **Status** Proposed · **Size** M · **Depends on** —
+**Priority** P1 · **Status** Done · **Size** M · **Depends on** —
 **Touches** app, Pecten core
 
 As an author, I want to pause, step one frame and rewind a few seconds, so that I
 can study a jump or a collision frame by frame.
 
 Acceptance criteria
-- [ ] Pause and step buttons and shortcuts in the Play panel.
-- [ ] Rewind at least 10 seconds using emulator save states.
+- [x] Pause and step buttons and shortcuts in the Play panel.
+- [x] Rewind at least 10 seconds using emulator save states.
 
 #### US-024 · VRAM, palette and OAM viewers
 **Priority** P1 · **Status** Proposed · **Size** M · **Depends on** —
