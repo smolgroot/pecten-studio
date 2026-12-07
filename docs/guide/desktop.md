@@ -51,11 +51,14 @@ The AppImage and `.deb` are written to `desktop/release/`.
 | --- | --- |
 | Open a folder | **File > Open Folder** or Ctrl+O, the **+** in the tab bar, or a folder on the command line |
 | Switch project | Click its tab, or Ctrl+Tab and Ctrl+Shift+Tab |
+| Reach a tab that does not fit | The arrow buttons at either end of the tabs, or the mouse wheel over them |
 | Close a document | Its **x** in the page, or **File > Close Document** (Ctrl+W) |
 | Go back and forward between the items you opened | **View > Back** and **Forward**: Alt+Left and Alt+Right, or Cmd+[ and Cmd+] on macOS |
 | Close a project | Its **x**, a middle click on the tab, or **File > Close Project** (Ctrl+Shift+W) |
 
 Ctrl+W closes the document tab in front (a room, a sprite, a tileset), as in a code editor; with no document tab open it does nothing. Closing the whole project takes Ctrl+Shift+W.
+
+When there are more tabs than fit, a button at each end of them says how many are out of sight on that side, and brings the next one into view. The current project's tab is always scrolled into view.
 
 Opening a folder that is already open shows its tab. Starting the app again with a folder adds it to the window that is already running. The tabs that were open come back the next time the app starts.
 
@@ -67,7 +70,9 @@ Closing a tab writes any edit not yet saved. Closing a tab that is building asks
 
 At the right of the tab row, the app shows what the top bar shows in the browser: errors and warnings, the [ROM state](./build-and-play#rom-state-in-the-top-bar) with its **Build dev** or **Patch** button, what a coding agent just did, and why an edit was not saved.
 
-These messages are cut to fit. Click one, or focus it and press Enter, to read it in full in a panel under the tab row. The panel stays until you close it with its **x** or Escape. A **Not saved** message always shows at least its first sentence, taking room from the other items.
+These messages are cut to fit. Click one, or focus it and press Enter, to read it in full in a panel under the tab row. The panel stays until you close it with its **x** or Escape. A **Not saved** message always shows at least its first sentence, taking room from the other items and, if it must, from the tabs, which then scroll.
+
+When the tabs need the room, the other messages give way to the error and warning counts, the **Build dev** or **Patch** button and a single sign. Press the sign to read them.
 
 ## Zoom
 

@@ -1,10 +1,8 @@
 // The tab strip, and the screens shown when no project page is: welcome, starting, failed.
-import AddIcon from '@mui/icons-material/Add'
 import CloseIcon from '@mui/icons-material/Close'
 import FolderOpenIcon from '@mui/icons-material/FolderOpenOutlined'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
-import ButtonBase from '@mui/material/ButtonBase'
 import CssBaseline from '@mui/material/CssBaseline'
 import IconButton from '@mui/material/IconButton'
 import List from '@mui/material/List'
@@ -12,177 +10,15 @@ import ListItemButton from '@mui/material/ListItemButton'
 import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import { ThemeProvider } from '@mui/material/styles'
-import { StrictMode, useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import logo from '../../app/public/logo.png'
-import { AgentNotice } from '../../app/src/agentnotice.tsx'
-import { ProblemCounts, TabMarker } from '../../app/src/status.tsx'
-import { colours } from '../../app/src/colours.ts'
 import { theme } from '../../app/src/theme.ts'
-import { DETAIL_HEIGHT, TAB_BAR_HEIGHT } from '../src/protocol.ts'
-import { splitFirstSentence } from '../src/status.ts'
-import type { PageStatus, ShellBridge, ShellState, TabState } from '../src/protocol.ts'
+import type { ShellBridge, ShellState, TabState } from '../src/protocol.ts'
+import { DetailPanel, TabBar } from './TabBar.tsx'
+import type { Detail } from './TabBar.tsx'
 
 const pecten = (window as unknown as { pecten: ShellBridge }).pecten
-
-function ProjectTab({ tab, active }: { tab: TabState; active: boolean }) {
-  return (
-    <Tooltip title={tab.root} enterDelay={700}>
-      <Box
-        role="tab"
-        tabIndex={0}
-        aria-selected={active}
-        onClick={() => pecten.activate(tab.root)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') pecten.activate(tab.root)
-        }}
-        onAuxClick={(event) => {
-          if (event.button === 1) pecten.close(tab.root)
-        }}
-        sx={{
-          height: '100%', minWidth: 110, maxWidth: 220, flex: '0 1 auto', display: 'flex', alignItems: 'center', gap: 1, pl: 2, pr: 1, cursor: 'default', userSelect: 'none',
-          bgcolor: active ? 'background.default' : 'transparent', color: active ? 'text.primary' : 'text.secondary',
-          borderRight: 1, borderColor: 'divider', boxShadow: active ? `inset 0 2px 0 ${colours.focus}` : 'none',
-          '&:hover': { color: 'text.primary' },
-        }}
-      >
-        <TabMarker status={tab.status} error={tab.error} build={tab.build} />
-        <Typography noWrap color="inherit" sx={{ flex: 1, minWidth: 0 }}>{tab.name}</Typography>
-        <IconButton
-          aria-label={`Close ${tab.name}`}
-          onClick={(event) => {
-            event.stopPropagation()
-            pecten.close(tab.root)
-          }}
-        >
-          <CloseIcon />
-        </IconButton>
-      </Box>
-    </Tooltip>
-  )
-}
-
-/** A status in full, as it was when it was opened. */
-interface Detail {
-  root: string
-  title: string
-  text: string
-  opener: HTMLElement
-}
-type Open = (title: string, text: string, opener: HTMLElement) => void
-
-/** A status cut to fit the bar; pressing it shows it in full. */
-function StatusText({ title, full, colour, onOpen, children }: { title: string; full: string; colour: string; onOpen: Open; children: ReactNode }) {
-  return (
-    <ButtonBase
-      title={full}
-      onClick={(event) => onOpen(title, full, event.currentTarget)}
-      sx={{ minWidth: 0, maxWidth: '100%', borderRadius: 1, px: 0.5, color: colour }}
-    >
-      <Typography variant="body2" color="inherit" noWrap>{children}</Typography>
-    </ButtonBase>
-  )
-}
-
-// Gives up its room long before a "Not saved" message does, but stays wide enough to press.
-const GIVES_WAY = { display: 'flex', flex: '0 1000 auto', minWidth: 32 } as const
-// Items with nothing to press can go altogether.
-const GOES = { display: 'flex', alignItems: 'center', gap: 1, flex: '0 1000 auto', minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' } as const
-
-/** What the active project's page would show in its own top bar. */
-function PageStatusBar({ root, page, onOpen }: { root: string; page: PageStatus; onOpen: Open }) {
-  const [first, rest] = splitFirstSentence(page.saveError ?? '')
-  const rom = page.rom
-  return (
-    <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1, px: 2, flex: '0 1 auto', minWidth: 0 }}>
-      {page.agent && (
-        <AgentNotice agent={page.agent} onDismiss={() => pecten.dismissAgent()} onOpen={(full, opener) => onOpen('Agent', full, opener)} sx={GIVES_WAY} />
-      )}
-      {page.saveError && (
-        <Box role="alert" sx={{ display: 'flex', flex: '0 1 auto', minWidth: 220 }}>
-          <ButtonBase
-            title={page.saveError}
-            onClick={(event) => onOpen('Not saved', page.saveError!, event.currentTarget)}
-            sx={{ minWidth: 0, borderRadius: 1, px: 0.5, color: 'error.main', textAlign: 'left' }}
-          >
-            {/* The first sentence wraps, and the bar grows if it must, rather than being cut. */}
-            <Typography variant="body2" color="inherit" data-testid="first-sentence" sx={{ flex: '0 1 auto', lineHeight: 1.2, overflowWrap: 'anywhere' }}>
-              Not saved: {first}
-            </Typography>
-            {rest && <Typography variant="body2" color="inherit" noWrap sx={{ flex: '0 1000 auto', minWidth: 0, ml: 0.5 }}>{rest}</Typography>}
-          </ButtonBase>
-        </Box>
-      )}
-      {rom && (
-        <>
-          <Box role="status" sx={GIVES_WAY}>
-            <StatusText title="ROM" full={`${rom.text}\n${rom.detail}`} colour={rom.tone === 'ok' ? 'success.main' : rom.tone === 'warning' ? 'warning.main' : 'text.secondary'} onOpen={onOpen}>
-              {rom.text}
-            </StatusText>
-          </Box>
-          {rom.action && (
-            <Button size="small" variant="outlined" disabled={rom.busy} onClick={() => pecten.romAction(root, rom.action!)} sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
-              {rom.action === 'build' ? `Build ${rom.mode}` : 'Patch'}
-            </Button>
-          )}
-        </>
-      )}
-      {page.initialised && (
-        <Box sx={page.saveError ? GOES : { display: 'flex', flexShrink: 0 }}>
-          <ProblemCounts errors={page.errors} warnings={page.warnings} />
-        </Box>
-      )}
-      {page.offline && (
-        <Box role="status" sx={page.saveError ? GOES : { flexShrink: 0 }}>
-          <Typography variant="body2" color="warning.main" noWrap>{page.offline}</Typography>
-        </Box>
-      )}
-    </Box>
-  )
-}
-
-/** A status in full, under the tab bar until it is closed. */
-function DetailPanel({ detail, onClose }: { detail: Detail; onClose: () => void }) {
-  const close = useRef<HTMLButtonElement>(null)
-  useEffect(() => close.current?.focus(), [detail])
-  return (
-    <Box
-      role="region"
-      aria-label={`${detail.title} in full`}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') onClose()
-      }}
-      sx={{ height: DETAIL_HEIGHT, flexShrink: 0, boxSizing: 'border-box', display: 'flex', alignItems: 'flex-start', gap: 2, p: 2, bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider' }}
-    >
-      <Box tabIndex={0} sx={{ flex: 1, minWidth: 0, height: '100%', overflow: 'auto' }}>
-        <Typography variant="body2" sx={{ fontWeight: 700 }}>{detail.title}</Typography>
-        <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', userSelect: 'text' }}>{detail.text}</Typography>
-      </Box>
-      <IconButton ref={close} aria-label="Close" onClick={onClose}><CloseIcon /></IconButton>
-    </Box>
-  )
-}
-
-/** One line: the app's name, the open projects, and the active project's status. */
-function TabBar({ state, onOpen }: { state: ShellState; onOpen: Open }) {
-  const page = state.tabs.find((tab) => tab.root === state.active)?.page
-  return (
-    <Box component="header" sx={{ minHeight: TAB_BAR_HEIGHT, flexShrink: 0, display: 'flex', alignItems: 'stretch', bgcolor: 'background.bar', borderBottom: 1, borderColor: 'divider', overflow: 'hidden' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, flexShrink: 0, borderRight: 1, borderColor: 'divider' }}>
-        <Box component="img" src={logo} alt="" sx={{ height: TAB_BAR_HEIGHT - 16, width: 'auto', imageRendering: 'pixelated' }} />
-        <Typography noWrap sx={{ fontWeight: 700, letterSpacing: 0.4 }}>Pecten Studio</Typography>
-      </Box>
-      <Box role="tablist" aria-label="Open projects" sx={{ display: 'flex', alignItems: 'stretch', flex: '0 1 auto', minWidth: 0, overflow: 'hidden' }}>
-        {state.tabs.map((tab) => <ProjectTab key={tab.root} tab={tab} active={tab.root === state.active} />)}
-      </Box>
-      <Tooltip title="Open folder (Ctrl+O)">
-        <IconButton aria-label="Open folder" onClick={() => pecten.openFolder()} sx={{ alignSelf: 'center', mx: 1, flexShrink: 0 }}><AddIcon /></IconButton>
-      </Tooltip>
-      {page && <PageStatusBar root={state.active!} page={page} onOpen={onOpen} />}
-    </Box>
-  )
-}
 
 function Welcome({ state }: { state: ShellState }) {
   return (
