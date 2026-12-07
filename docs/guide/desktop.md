@@ -51,14 +51,17 @@ The AppImage and `.deb` are written to `desktop/release/`.
 | --- | --- |
 | Open a folder | **File > Open Folder** or Ctrl+O, the **+** in the tab bar, or a folder on the command line |
 | Switch project | Click its tab, or Ctrl+Tab and Ctrl+Shift+Tab |
+| Reach a tab that does not fit | The arrow buttons at either end of the tabs, or the mouse wheel over them |
 | Close a document | Its **x** in the page, or **File > Close Document** (Ctrl+W) |
 | Close a project | Its **x**, a middle click on the tab, or **File > Close Project** (Ctrl+Shift+W) |
 
 Ctrl+W closes the document tab in front (a room, a sprite, a tileset), as in a code editor; with no document tab open it does nothing. Closing the whole project takes Ctrl+Shift+W.
 
+When there are more tabs than fit, a button at each end of them says how many are out of sight on that side, and brings the next one into view. The current project's tab is always scrolled into view.
+
 Opening a folder that is already open shows its tab. Starting the app again with a folder adds it to the window that is already running. The tabs that were open come back the next time the app starts.
 
-Each project runs on its own: its undo history, build and emulator are separate from the others. A build keeps running while you work in another tab, and a dot on the tab shows whether it is running, succeeded or failed. At the right of the tab row, the current project's errors and warnings and its [ROM state](./build-and-play#rom-state-in-the-top-bar) are shown, as the top bar does in the browser. The game in Play pauses while its tab is hidden.
+Each project runs on its own: its undo history, build and emulator are separate from the others. A build keeps running while you work in another tab, and a dot on the tab shows whether it is running, succeeded or failed. At the right of the tab row, the current project's errors and warnings and its [ROM state](./build-and-play#rom-state-in-the-top-bar) are shown, as the top bar does in the browser. When the tabs need the room, only the error and warning counts stay there; a warning sign is added if an edit could not be saved or the folder is not being followed, and hovering it says why. The game in Play pauses while its tab is hidden.
 
 Closing a tab writes any edit not yet saved. Closing a tab that is building asks first, because it stops the build.
 
