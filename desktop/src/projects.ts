@@ -7,6 +7,7 @@ import { CLOSE_DOCUMENT, TAB_BAR_HEIGHT } from './protocol.ts'
 import type { BuildMarker, PageStatus, ShellState, TabState } from './protocol.ts'
 import { portCandidates, saveState, withRecent } from './state.ts'
 import type { DesktopState } from './state.ts'
+import { stepZoom } from './zoom.ts'
 
 export interface Paths {
   host: string
@@ -67,6 +68,31 @@ export class Projects {
     this.state = state
     this.buildEnv = buildEnv
     window.on('resize', () => this.layout())
+    this.followZoom(shellView.webContents)
+  }
+
+  zoomIn(): void {
+    this.setZoom(stepZoom(this.state.zoom, 1))
+  }
+
+  zoomOut(): void {
+    this.setZoom(stepZoom(this.state.zoom, -1))
+  }
+
+  actualSize(): void {
+    this.setZoom(1)
+  }
+
+  private setZoom(zoom: number): void {
+    this.state.zoom = zoom
+    for (const view of [this.shellView, ...[...this.tabs.values()].map((tab) => tab.view)]) view?.webContents.setZoomFactor(zoom)
+    // Lays out the bar at its new height and saves the zoom.
+    this.changed()
+  }
+
+  /** Gives a page the zoom each time it loads: a load can reset it. */
+  private followZoom(contents: WebContents): void {
+    contents.on('dom-ready', () => contents.setZoomFactor(this.state.zoom))
   }
 
   /** Reopens what was open when the app last closed. */
@@ -335,6 +361,7 @@ export class Projects {
     view.setBackgroundColor('#1c1c1c')
     tab.view = view
     this.guard(view.webContents, url, tab)
+    this.followZoom(view.webContents)
     this.window.contentView.addChildView(view)
     void view.webContents.loadURL(url)
     this.changed()
@@ -375,13 +402,15 @@ export class Projects {
     const [width, height] = this.window.getContentSize() as [number, number]
     const shown = this.active ? this.tabs.get(this.active) : undefined
     const hasPage = !!shown?.view
+    // The bar is drawn zoomed. Rounded up, so its bottom line is never cut off.
+    const bar = Math.ceil(TAB_BAR_HEIGHT * this.state.zoom)
     // Without a page on screen, the shell shows the welcome or status screen.
-    this.shellView.setBounds({ x: 0, y: 0, width, height: this.active && hasPage ? TAB_BAR_HEIGHT : height })
+    this.shellView.setBounds({ x: 0, y: 0, width, height: this.active && hasPage ? bar : height })
     for (const tab of this.tabs.values()) {
       if (!tab.view) continue
       const visible = tab === shown
       tab.view.setVisible(visible)
-      if (visible) tab.view.setBounds({ x: 0, y: TAB_BAR_HEIGHT, width, height: Math.max(0, height - TAB_BAR_HEIGHT) })
+      if (visible) tab.view.setBounds({ x: 0, y: bar, width, height: Math.max(0, height - bar) })
     }
   }
 

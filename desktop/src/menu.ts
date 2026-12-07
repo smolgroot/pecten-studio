@@ -10,6 +10,9 @@ export interface MenuActions {
   previousProject: () => void
   copyEndpoint: () => void
   reloadPages: () => void
+  zoomIn: () => void
+  zoomOut: () => void
+  actualSize: () => void
 }
 
 export function menuTemplate(actions: MenuActions, options: { devTools: boolean }): Electron.MenuItemConstructorOptions[] {
@@ -39,6 +42,11 @@ export function menuTemplate(actions: MenuActions, options: { devTools: boolean 
       label: 'View',
       // No Edit menu: its Undo would take Ctrl+Z away from the editors.
       submenu: [
+        // Not Electron's zoom roles: they zoom only the view with the focus, and the tab bar is a view of its own.
+        { label: 'Zoom In', accelerator: 'CmdOrCtrl+=', click: actions.zoomIn },
+        { label: 'Zoom Out', accelerator: 'CmdOrCtrl+-', click: actions.zoomOut },
+        { label: 'Actual Size', accelerator: 'CmdOrCtrl+0', click: actions.actualSize },
+        { type: 'separator' },
         { label: 'Reload Projects', click: actions.reloadPages },
         { role: 'togglefullscreen' },
         ...(options.devTools ? [{ role: 'toggleDevTools' } as const] : []),

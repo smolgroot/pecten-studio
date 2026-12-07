@@ -13,6 +13,9 @@ function actions(): MenuActions {
     previousProject: vi.fn(),
     copyEndpoint: vi.fn(),
     reloadPages: vi.fn(),
+    zoomIn: vi.fn(),
+    zoomOut: vi.fn(),
+    actualSize: vi.fn(),
   }
 }
 
@@ -48,5 +51,20 @@ describe('the File menu', () => {
     const roles = (devTools: boolean) => JSON.stringify(menuTemplate(actions(), { devTools })).includes('toggleDevTools')
     expect(roles(false)).toBe(false)
     expect(roles(true)).toBe(true)
+  })
+})
+
+describe('the View menu', () => {
+  it.each([
+    ['Zoom In', 'CmdOrCtrl+=', 'zoomIn'],
+    ['Zoom Out', 'CmdOrCtrl+-', 'zoomOut'],
+    ['Actual Size', 'CmdOrCtrl+0', 'actualSize'],
+  ] as const)('has %s on %s', (label, accelerator, action) => {
+    const acts = actions()
+    const view = menuTemplate(acts, { devTools: false }).find((item) => item.label === 'View')
+    const item = (view?.submenu as Item[]).find((entry) => entry.label === label)
+    expect(item?.accelerator).toBe(accelerator)
+    click(item!)
+    expect(acts[action]).toHaveBeenCalledOnce()
   })
 })

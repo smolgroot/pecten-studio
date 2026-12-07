@@ -25,13 +25,25 @@ describe('saved state', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'pecten-state-'))
     try {
       const file = path.join(dir, 'nested/projects.json')
-      const state = { open: ['/a'], active: '/a', recent: ['/a'], ports: { '/a': 4520 } }
+      const state = { open: ['/a'], active: '/a', recent: ['/a'], ports: { '/a': 4520 }, zoom: 2 }
       saveState(file, state)
       expect(loadState(file)).toEqual(state)
       writeFileSync(file, '{ not json')
       expect(loadState(file)).toEqual(emptyState())
       writeFileSync(file, JSON.stringify({ open: ['/a', 3], ports: { '/a': 99999 } }))
       expect(loadState(file)).toEqual({ ...emptyState(), open: ['/a'] })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+  it('reads a zoom outside 50 % to 300 %, or none, as 100 %', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'pecten-state-'))
+    try {
+      const file = path.join(dir, 'projects.json')
+      for (const zoom of [undefined, '2', 0.1, 9, null]) {
+        writeFileSync(file, JSON.stringify({ zoom }))
+        expect(loadState(file).zoom).toBe(1)
+      }
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

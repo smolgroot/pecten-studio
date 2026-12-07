@@ -62,6 +62,18 @@ Each project runs on its own: its undo history, build and emulator are separate 
 
 Closing a tab writes any edit not yet saved. Closing a tab that is building asks first, because it stops the build.
 
+## Zoom
+
+To make the text and controls larger or smaller, use the **View** menu:
+
+| Action | How |
+| --- | --- |
+| Larger | **View > Zoom In** or Ctrl+= |
+| Smaller | **View > Zoom Out** or Ctrl+- |
+| Back to 100 % | **View > Actual Size** or Ctrl+0 |
+
+The zoom goes from 50 % to 300 %. It applies to the tab bar and to every project, including ones you open later, and it is kept for the next start.
+
 ## Building a game
 
 A folder needs a Rust game crate before it can build. If it has none, the **Build** panel offers **Set up game crate**. This adds:

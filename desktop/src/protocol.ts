@@ -48,4 +48,5 @@ export interface ShellBridge {
   restart: (root: string) => void
   forget: (root: string) => void
 }
+/** The tab bar's height in the shell page's pixels; on screen it is this times the zoom. */
 export const TAB_BAR_HEIGHT = 38

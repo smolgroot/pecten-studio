@@ -56,6 +56,9 @@ function buildMenu(projects: Projects): void {
       previousProject: () => projects.cycle(-1),
       copyEndpoint: () => projects.copyEndpoint(),
       reloadPages: () => projects.reloadPages(),
+      zoomIn: () => projects.zoomIn(),
+      zoomOut: () => projects.zoomOut(),
+      actualSize: () => projects.actualSize(),
     },
     { devTools: !app.isPackaged },
   )
