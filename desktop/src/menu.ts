@@ -10,6 +10,8 @@ export interface MenuActions {
   previousProject: () => void
   copyEndpoint: () => void
   reloadPages: () => void
+  /** Dismisses the agent's message of the project on screen. */
+  dismissAgent: () => void
 }
 
 export function menuTemplate(actions: MenuActions, options: { devTools: boolean }): Electron.MenuItemConstructorOptions[] {
@@ -40,6 +42,7 @@ export function menuTemplate(actions: MenuActions, options: { devTools: boolean 
       // No Edit menu: its Undo would take Ctrl+Z away from the editors.
       submenu: [
         { label: 'Reload Projects', click: actions.reloadPages },
+        { label: 'Dismiss Agent Message', accelerator: 'CmdOrCtrl+Shift+M', click: actions.dismissAgent },
         { role: 'togglefullscreen' },
         ...(options.devTools ? [{ role: 'toggleDevTools' } as const] : []),
       ],

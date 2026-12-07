@@ -100,6 +100,17 @@ let writes = 0
 // ROM status answers can arrive out of order; only the latest question's is kept.
 let romQuestions = 0
 
+/** How long an agent's action that succeeded stays on screen. */
+const AGENT_SHOWN_MS = 8000
+let agentTimer: ReturnType<typeof setTimeout> | undefined
+
+/** One thing a coding agent did through the studio. */
+export interface AgentAction {
+  tool: string
+  summary: string
+  failed: boolean
+}
+
 /** Writes every edit now and waits until they are on disk, for when the page is about to go away. */
 export async function flushSaves(): Promise<void> {
   for (const [key, save] of [...pendingSaves]) {
@@ -123,8 +134,11 @@ interface StudioState {
   rom: RomStatus | null
   /** Asks the server again; the answer to the latest question wins. */
   refreshRom: () => void
-  /** The last thing a coding agent did through the studio, for the top bar. */
-  agent: { tool: string; summary: string; failed: boolean; at: number } | null
+  /** What a coding agent did through the studio, while the top bar should show it. */
+  agent: AgentAction | null
+  /** Shows an agent's action: a failed one until dismissed or replaced, any other for a few seconds. */
+  agentDid: (action: AgentAction) => void
+  dismissAgent: () => void
   /** Runs a build and streams its output into `build.log`. */
   runBuild: (mode: 'dev' | 'release') => Promise<void>
   stopBuild: () => Promise<void>
@@ -237,6 +251,13 @@ export const useStudio = create<StudioState>((set, get) => {
       )
     },
     agent: null,
+    agentDid: ({ tool, summary, failed }) => {
+      const agent = { tool, summary, failed }
+      set({ agent })
+      clearTimeout(agentTimer)
+      if (!failed) agentTimer = setTimeout(() => set({ agent: null }), AGENT_SHOWN_MS)
+    },
+    dismissAgent: () => set({ agent: null }),
     playFrom: null,
     playFromHere: (spot) => {
       set((state) => ({ playFrom: { spot, n: (state.playFrom?.n ?? 0) + 1 } }))
@@ -320,7 +341,7 @@ export const useStudio = create<StudioState>((set, get) => {
         },
         (message: BuildMessage | AgentMessage) => {
           const build = get().build
-          if (message.type === 'agent') set({ agent: { tool: message.tool, summary: message.summary, failed: message.failed, at: Date.now() } })
+          if (message.type === 'agent') get().agentDid(message)
           else if (message.type === 'open') {
             const kind = message.selection.kind as Selection['kind']
             if (KINDS.includes(kind)) get().select({ kind, ...(message.selection.id ? { id: message.selection.id } : {}) })

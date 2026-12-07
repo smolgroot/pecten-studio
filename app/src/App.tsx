@@ -12,6 +12,7 @@ import type { DockviewApi, IDockviewPanelProps } from 'dockview-react'
 import { useEffect, useRef, useState } from 'react'
 import { ActivityBar, DocumentPanel, ProblemsPanel, ProjectPanel, PropertiesPanel } from './panels/panels.tsx'
 import { BuildPanel } from './panels/play.tsx'
+import { AgentNotice } from './agentnotice.tsx'
 import { LogPanel } from './panels/log.tsx'
 import { PalettePanel } from './panels/room.tsx'
 import { BAR } from './theme.ts'
@@ -107,7 +108,7 @@ function Centre({ children }: { children: React.ReactNode }) {
 }
 
 /** Set when the page runs as a tab of the desktop app (see desktop/src/page-preload.ts). */
-const desktop = (window as unknown as { pectenPage?: { status: (status: unknown) => void; onCloseDocument?: (listener: () => void) => () => void } }).pectenPage
+const desktop = (window as unknown as { pectenPage?: { status: (status: unknown) => void; onCloseDocument?: (listener: () => void) => () => void; onDismissAgent?: (listener: () => void) => () => void } }).pectenPage
 
 /** The ROM's state in a few words, the reasons in full, and what would bring it up to date. */
 export function romLabel(rom: RomStatus): { text: string; detail: string; tone: 'ok' | 'warning' | 'quiet'; action: 'build' | 'patch' | null } {
@@ -158,31 +159,25 @@ function TopBar() {
   const saveError = useStudio((s) => s.saveError)
   const agent = useStudio((s) => s.agent)
   const rom = useStudio((s) => s.rom)
-  // What an agent just did stays up for a few seconds.
-  const [agentShown, setAgentShown] = useState(false)
-  useEffect(() => {
-    if (!agent) return
-    setAgentShown(true)
-    const timer = setTimeout(() => setAgentShown(false), 8000)
-    return () => clearTimeout(timer)
-  }, [agent])
+  const dismissAgent = useStudio((s) => s.dismissAgent)
+  // The desktop app's tab bar and menu dismiss the message through the page, which holds it.
+  useEffect(() => desktop?.onDismissAgent?.(dismissAgent), [dismissAgent])
   const errors = bundle?.problems.filter((p) => p.severity === 'error').length ?? 0
   const warnings = (bundle?.problems.length ?? 0) - errors
   const offline = bundle && (!connected || error) ? (error ? 'Server unreachable' : 'Reconnecting…') : null
 
   // In the desktop app the tab strip shows all this on its own line, so the page gets the room.
-  const shownAgent = agent && agentShown ? agent : null
   useEffect(() => {
     desktop?.status({
       initialised: !!bundle?.initialised,
       errors,
       warnings,
       saveError: saveError ?? null,
-      agent: shownAgent && { tool: shownAgent.tool, summary: shownAgent.summary, failed: !!shownAgent.failed },
+      agent,
       offline,
       rom: rom && bundle?.initialised ? (({ text, detail, tone }) => ({ text, detail, tone }))(romLabel(rom)) : null,
     })
-  }, [bundle?.initialised, errors, warnings, saveError, shownAgent, offline, rom])
+  }, [bundle?.initialised, errors, warnings, saveError, agent, offline, rom])
   if (desktop) return null
 
   return (
@@ -197,11 +192,7 @@ function TopBar() {
         </Typography>
       )}
       <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0 }}>
-        {agent && agentShown && (
-          <Typography variant="body2" color={agent.failed ? 'warning.main' : 'primary.main'} role="status" noWrap title={agent.summary} sx={{ maxWidth: '45vw' }}>
-            Agent · {agent.tool}: {agent.summary}
-          </Typography>
-        )}
+        {agent && <AgentNotice agent={agent} onDismiss={dismissAgent} sx={{ maxWidth: '45vw' }} />}
         {saveError && (
           <Typography variant="body2" color="error" role="alert" noWrap title={saveError} sx={{ maxWidth: '40vw' }}>
             Not saved: {saveError}

@@ -78,6 +78,8 @@ The Build panel also says when `rustup`, the pinned Rust nightly, `rust-src` or 
 
 Every open project has its own MCP endpoint. **Project > Copy MCP Endpoint** copies the one for the current tab. A project keeps its port between launches, so the address stays valid. The first project gets port 4517 when it is free, and later ones get the next free port.
 
+What the agent did shows at the right of the tab row. A failed action stays until the agent's next one, or until you dismiss it with its **x** or **View > Dismiss Agent Message** (Ctrl+Shift+M).
+
 The `pecten-studio mcp` command is not part of the packaged app. Use the endpoint, or run the command from a checkout.
 
 ## Publishing a release

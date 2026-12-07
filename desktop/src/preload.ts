@@ -13,5 +13,6 @@ const bridge: ShellBridge = {
   close: (root) => ipcRenderer.send('close', root),
   restart: (root) => ipcRenderer.send('restart', root),
   forget: (root) => ipcRenderer.send('forget', root),
+  dismissAgent: () => ipcRenderer.send('dismiss-agent'),
 }
 contextBridge.exposeInMainWorld('pecten', bridge)

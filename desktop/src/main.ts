@@ -56,6 +56,7 @@ function buildMenu(projects: Projects): void {
       previousProject: () => projects.cycle(-1),
       copyEndpoint: () => projects.copyEndpoint(),
       reloadPages: () => projects.reloadPages(),
+      dismissAgent: () => projects.dismissAgent(),
     },
     { devTools: !app.isPackaged },
   )
@@ -99,6 +100,9 @@ function start(): void {
   ipcMain.on('close', fromShell((root) => void projects.close(root)))
   ipcMain.on('restart', fromShell((root) => void projects.restart(root)))
   ipcMain.on('forget', fromShell((root) => projects.forget(root)))
+  ipcMain.on('dismiss-agent', (event) => {
+    if (event.sender === contents) projects.dismissAgent()
+  })
   ipcMain.on('page-status', (event, status: unknown) => projects.pageStatus(event.sender, status))
   void contents.loadFile(path.join(__dirname, 'shell/index.html'))
 
