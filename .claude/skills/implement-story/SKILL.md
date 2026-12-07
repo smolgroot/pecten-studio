@@ -1,6 +1,6 @@
 ---
 name: implement-story
-description: Implement one story from UserStories.md in Pecten-Studio, spec first. Use when asked to work on a story ID (US-NNN), pick the next story, or plan, build or finish a backlog item.
+description: Implement one story from the GitHub issues in Pecten-Studio, spec first. Use when asked to work on a story ID (US-NNN), pick the next story, or plan, build or finish a backlog item.
 ---
 
 # Implement a story
@@ -8,17 +8,20 @@ description: Implement one story from UserStories.md in Pecten-Studio, spec firs
 One story per run. The story's acceptance criteria are the spec: the work is done
 when each one is shown to hold, not when the code looks finished. Read the root
 `AGENTS.md` first; its rules on commits and authorship apply throughout.
+`docs/agents/issue-tracker.md` says how stories are kept.
 
 ## 1. Pick and read
 
-- If the author named a story, use it. Otherwise take the highest-priority story
-  (P0 before P1, then the order in the summary table) whose status is `Proposed` or
-  `Planned` and whose **Depends on** stories are all `Done`. Say which one and why
-  before going on.
-- Read the whole story, its epic's introduction, and every story it depends on.
+- If the author named a story, use it (find its issue with
+  `gh issue list --state all --search "US-NNN in:title"`). Otherwise take the
+  highest-priority open `ready-for-agent` story (P0 before P1, then the lowest issue
+  number) with no assignee and no open blocker. Say which one and why before going
+  on.
+- Read the whole issue and its comments, its milestone's description, and every
+  story it depends on.
 - Read the files in its **Touches** list that the work will change, and the tests
   next to them.
-- If a dependency is not `Done`, stop and say so. Do not build on top of missing
+- If a dependency is still open, stop and say so. Do not build on top of missing
   work.
 
 ## 2. Plan
@@ -44,8 +47,7 @@ One line per acceptance criterion: the test that proves it, and where it lives.
 ## Open questions
 ```
 
-Then set the story's **Status** to `Planned` in both the story and the summary
-table. If the plan changes what a criterion means, or a criterion cannot be met as
+If the plan changes what a criterion means, or a criterion cannot be met as
 written, stop and ask the author before building. Never weaken a criterion to make
 it pass.
 
@@ -54,12 +56,12 @@ go-ahead before step 3, unless they asked for the whole story in one go.
 
 ## 3. Build
 
-- Set the status to `In progress`.
+- Assign the issue (`gh issue edit <n> --add-assignee @me`).
 - Write the tests from the design note first, and see them fail for the right
   reason.
 - Implement the smallest change that makes them pass. Keep to the story: anything
-  else found on the way becomes a new `Proposed` story at the end of the right epic
-  (next free ID) and a line in the summary table, not extra work now.
+  else found on the way becomes a new `needs-triage` story in the right epic, not
+  extra work now.
 - Format changes go in the schema, Rust model, validation and
   `docs/reference/project-format.md` together.
 - Runtime code stays `no_std`, allocation-free in the frame loop, and host-testable
@@ -82,18 +84,19 @@ headless with `pecten-studio` (the `run_rom` tool, or
 the change, and look at the pictures it returns.
 
 Then go through the acceptance criteria one by one. For each, name the test or the
-check that shows it holds. Tick a box (`- [x]`) only for a criterion shown to hold.
+check that shows it holds. Tick a box (`- [x]`) in the issue body only for a criterion
+shown to hold.
 
 ## 5. Document and close
 
 - Hand the documentation to the `docs-writer` agent (`.claude/agents/`) with the
   story ID: it updates the VitePress pages, the README and the screenshots. If it
   cannot run, follow its steps yourself. A story whose change is visible to an
-  author is not `Done` until its docs and screenshots are updated or listed for
+  author is not ready for review until its docs and screenshots are updated or listed for
   the author to take.
-- If every box is ticked and every check passes, set the status to `Done` in the
-  story and the summary table. Otherwise leave it `In progress` and list what is
-  left.
+- If every box is ticked and every check passes, swap `ready-for-agent` for
+  `ready-for-human`. The author closes the issue once the work is committed.
+  Otherwise leave it assigned and say in a comment what is left.
 - Do not commit or push. End with a short summary for the author: what changed (by
   file), what each criterion's evidence is, anything left open, and any new stories
   added.

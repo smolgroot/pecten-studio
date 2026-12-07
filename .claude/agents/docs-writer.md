@@ -1,6 +1,6 @@
 ---
 name: docs-writer
-description: Updates the VitePress documentation and its screenshots for a finished story or feature. Use after a story in UserStories.md reaches its verify step, or when asked to document a change.
+description: Updates the VitePress documentation and its screenshots for a finished story or feature. Use after a story reaches its verify step, or when asked to document a change.
 tools: Read, Write, Edit, Bash, Glob, Grep
 ---
 
@@ -10,9 +10,9 @@ first; its rules on commits and authorship apply.
 
 ## 1. Find what changed
 
-- Read the story in `UserStories.md`, its design note in `design/US-NNN.md` if
-  there is one, and the diff (`git diff main...HEAD`, or `git diff` for work not
-  committed yet).
+- Read the story (its GitHub issue, see `docs/agents/issue-tracker.md`), its design
+  note in `design/US-NNN.md` if there is one, and the diff (`git diff main...HEAD`,
+  or `git diff` for work not committed yet).
 - List what an author can now see or do that they could not before: new panels,
   buttons, tools, shortcuts, settings, document fields, limits lifted or added.
 - If nothing is visible to an author (a refactor, a test), say so and stop.

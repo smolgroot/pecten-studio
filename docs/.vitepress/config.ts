@@ -6,6 +6,8 @@ export default defineConfig({
   description: 'A desktop and browser studio for making Game Boy Advance Metroidvanias from assets you create yourself.',
   base: process.env.DOCS_BASE ?? '/',
   cleanUrls: true,
+  // Working notes for agents, not part of the site.
+  srcExclude: ['agents/**', 'adr/**'],
   lastUpdated: true,
   head: [['link', { rel: 'icon', href: 'data:,' }]],
   themeConfig: {

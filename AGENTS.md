@@ -6,10 +6,11 @@ see the `AGENTS.md` that `pecten-studio agents <folder>` writes into the game fo
 
 ## What to work on
 
-All planned work is in [`UserStories.md`](UserStories.md). Work on one story at a
-time, picked by the author or the highest-priority story whose dependencies are
-`Done`. Follow the `implement-story` skill in `.claude/skills/`. Do not start work
-that has no story: write the story first and ask the author to accept it.
+All planned work is in the repo's GitHub Issues, one story per issue, titled
+`US-NNN · Title`. Work on one story at a time, picked by the author or the
+highest-priority `ready-for-agent` story with no open blockers. Follow the
+`implement-story` skill in `.claude/skills/`. Do not start work that has no story:
+write the story first and ask the author to accept it.
 
 ## Commits and authorship
 
@@ -54,7 +55,7 @@ cd sample && cargo build   # the game; needs the pinned nightly and agb-gbafix
 
 Before saying work is done, run `pnpm test`, `pnpm typecheck` and `cargo test`, and
 build `sample/` if anything under `codegen/`, `runtime/` or `sample/` changed. Report
-what ran and what failed; do not mark a story `Done` with failing checks.
+what ran and what failed; do not hand a story over for review with failing checks.
 
 ## Rules
 
@@ -93,3 +94,17 @@ what ran and what failed; do not mark a story `Done` with failing checks.
   tests.
 - Keep files near the size they are; split a panel or module before it passes about
   1000 lines.
+
+## Agent skills
+
+### Issue tracker
+
+Stories are GitHub issues in `smolgroot/pecten-studio`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context. See `docs/agents/domain.md`.
