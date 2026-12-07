@@ -41,7 +41,7 @@ export class RewindHistory {
   private keys: number[] = []
 
   /** Frames run before the history last began: with `frame`, the frames since power-on. */
-  private before = 0
+  private framesBefore = 0
 
   private readonly core: Rewindable
   private readonly log: LogSink | undefined
@@ -55,7 +55,7 @@ export class RewindHistory {
 
   /** Forgets everything: the game changed in a way the buttons do not replay. */
   restart(): void {
-    this.before += this.frame
+    this.framesBefore += this.frame
     this.frame = 0
     this.first = 0
     this.keys = []
@@ -87,11 +87,11 @@ export class RewindHistory {
     }
     this.keys.length = this.frame - this.first
     this.keys.push(keys)
-    this.log?.dropAfter(this.before + this.frame)
+    this.log?.dropAfter(this.framesBefore + this.frame)
     this.core.set_pressed_keys(keys)
     this.frame++
     const pixels = this.core.step_frame()
-    this.log?.add(takeLog(this.core, this.before + this.frame))
+    this.log?.add(takeLog(this.core, this.framesBefore + this.frame))
     return pixels
   }
 

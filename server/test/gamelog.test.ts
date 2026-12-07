@@ -28,6 +28,10 @@ describe('the log run_rom returns', () => {
     expect(describeLog([{ frame: 7, level: 'error', text: 'save failed' }])).toContain('\nframe 7 [error]: save failed')
   })
 
+  it('indents the rest of a message of several lines under its first', () => {
+    expect(describeLog([{ frame: 9, level: 'fatal', text: 'panicked at src/main.rs\nout of sprites' }])).toContain('\nframe 9 [fatal]: panicked at src/main.rs\n  out of sprites')
+  })
+
   it(`keeps the last ${LOG_SHOWN} lines and says how many came before`, () => {
     const text = describeLog(Array.from({ length: LOG_SHOWN + 3 }, (_, i) => ({ frame: i + 1, level: 'info' as const, text: 'tick' })))
     expect(text).toContain('3 earlier lines are left out')

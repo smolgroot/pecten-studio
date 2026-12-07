@@ -5,10 +5,11 @@ import TextField from '@mui/material/TextField'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useState } from 'react'
 import type { LogLevel } from '@pecten-studio/core'
 import { filterLog, useGameLog } from '../gamelog.ts'
 import type { Show } from '../gamelog.ts'
+import { useStickToBottom } from '../stick.ts'
 import { ui } from '../theme.ts'
 
 const LEVEL_COLOURS: Record<LogLevel, string> = { fatal: 'error.main', error: 'error.main', warning: 'warning.main', info: 'text.primary', debug: 'text.secondary' }
@@ -29,14 +30,7 @@ export function LogPanel() {
   const [text, setText] = useState('')
   const [show, setShow] = useState<Show>('all')
   const shown = filterLog(lines, { text, show })
-  const list = useRef<HTMLDivElement>(null)
-  const stick = useRef(true)
-
-  // Follow the game, unless it was scrolled up to read.
-  useEffect(() => {
-    const element = list.current
-    if (element && stick.current) element.scrollTop = element.scrollHeight
-  }, [shown.at(-1)?.id, shown.length])
+  const { ref, onScroll, again } = useStickToBottom(`${shown.at(-1)?.id} ${shown.length}`)
 
   return (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
@@ -46,19 +40,16 @@ export function LogPanel() {
           <ToggleButton value="all" sx={{ py: 0.25, px: 1 }}>All</ToggleButton>
           <ToggleButton value="errors" sx={{ py: 0.25, px: 1 }}>Errors</ToggleButton>
         </ToggleButtonGroup>
-        <Button variant="outlined" size="small" disabled={!lines.length} onClick={clear}>Clear</Button>
+        <Button variant="outlined" size="small" disabled={!lines.length} onClick={() => { again(); clear() }}>Clear</Button>
         <Typography variant="body2" color="text.secondary" noWrap sx={{ flex: 1, minWidth: 0 }}>
           {shown.length < lines.length ? `${shown.length} of ${lines.length} lines` : lines.length === 1 ? '1 line' : `${lines.length} lines`}
         </Typography>
       </Box>
       <Box
-        ref={list}
+        ref={ref}
         role="log"
         aria-label="Game log"
-        onScroll={(event) => {
-          const el = event.currentTarget
-          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24
-        }}
+        onScroll={onScroll}
         sx={{ flex: 1, minHeight: 0, overflow: 'auto', px: 2, py: 1, fontFamily: 'ui-monospace, Menlo, Consolas, monospace', fontSize: ui(11), whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', bgcolor: '#161616' }}
       >
         {shown.map((line) => <Line key={line.id} frame={line.frame} level={line.level} text={line.text} />)}

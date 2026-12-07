@@ -50,8 +50,8 @@ export const LOG_SHOWN = 100
 /** The log as `run_rom` tells it. */
 export function describeLog(log: LogLine[]): string {
   if (!log.length) return 'The game printed nothing. `pecten_studio_rt::log!` prints a line here.'
-  const left = log.length - LOG_SHOWN
-  const heading = `Game log, frames counted from power-on${left > 0 ? ` (${left} earlier lines are left out)` : ''}:`
+  const omitted = log.length - LOG_SHOWN
+  const heading = `Game log, frames counted from power-on${omitted > 0 ? ` (${omitted} earlier lines are left out)` : ''}:`
   return [heading, ...log.slice(-LOG_SHOWN).map(formatLogLine)].join('\n')
 }
 

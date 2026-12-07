@@ -23,7 +23,7 @@ export function takeLog(core: Loggable, frame: number): LogLine[] {
   return (core.take_debug_log?.() ?? []).map((raw) => ({ frame, level: LOG_LEVELS[Number(raw[0])] ?? 'info', text: raw.slice(1) }))
 }
 
-/** "frame 12: text", with the level when it is not an ordinary line. */
+/** "frame 12: text", with the level when it is not an ordinary line. Further lines of a message are indented under it. */
 export function formatLogLine({ frame, level, text }: LogLine): string {
-  return `frame ${frame}${level === 'info' ? '' : ` [${level}]`}: ${text}`
+  return `frame ${frame}${level === 'info' ? '' : ` [${level}]`}: ${text.replaceAll('\n', '\n  ')}`
 }

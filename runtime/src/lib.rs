@@ -30,8 +30,18 @@ pub mod gfx;
 #[macro_export]
 macro_rules! log {
     ($($arg:tt)*) => {
-        $crate::debug::log(::core::format_args!($($arg)*))
+        $crate::print_line(::core::format_args!($($arg)*))
     };
+}
+
+/// What [`log!`] calls. The `agb` feature is checked here, in this crate: inside the
+/// macro it would be the game's own features that are asked.
+#[doc(hidden)]
+pub fn print_line(args: core::fmt::Arguments<'_>) {
+    #[cfg(feature = "agb")]
+    agb::println!("{args}");
+    #[cfg(not(feature = "agb"))]
+    let _ = args;
 }
 
 /// Includes the project's rooms, collision and entities as a `data` module.

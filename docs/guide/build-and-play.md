@@ -326,7 +326,7 @@ Dev and release ROMs both print. These show in the panel:
 | --- | --- |
 | `pecten_studio_rt::log!` or `agb::println!` | As written. |
 | `agb::eprintln!` | Marked "error:". |
-| A panic | The panic's message, marked "fatal:". |
+| A panic | The panic's message, marked "fatal:", and agb's own lines after it, among them a link that reads the stack trace. A message longer than 256 bytes is split, and only its last part is marked "fatal:". |
 
 See [Printing to the log](./making-a-game#the-log) for the code.
 
@@ -339,6 +339,7 @@ See [Printing to the log](./making-a-game#the-log) for the code.
 Beside **Clear**, the panel says how many lines there are, or how many of them the filters let through, as "1 of 3 lines". It scrolls to each new line, unless you have scrolled up to read.
 
 - The panel keeps the last 1000 lines, also while another tab is in front.
+- On a narrow screen, opening the **Log** tab leaves the Play panel, which stops the game. The lines it printed stay until you start it again.
 - A new log starts each time the game starts again: **Play / Restart**, **Reset**, **Play from here**, and a restart after a rebuild or a patch. A change that is [applied live](#live-apply) keeps the log.
 - [Stepping back](#pause-step-and-rewind) keeps the lines. Going on from an earlier frame drops the lines of the frames after it.
 - Frames are counted from power-on: the first frame is 1. The "Frame" in the [Entities](#entities) list is the game's own count, so the two can differ.

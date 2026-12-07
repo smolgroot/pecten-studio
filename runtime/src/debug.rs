@@ -21,23 +21,9 @@
 //! builds), or with the `debug-map` feature. Otherwise [`publish`] does nothing,
 //! [`Live::poll`] never sees a change, and the ROM has none of them.
 
-//!
-//! What the game prints with [`crate::log!`] goes the same way as agb's `println!`, to
-//! mGBA's debug output, in every build.
-
 use crate::behaviour::live::{LiveEntities, LiveEntity};
 use crate::data::Collected;
 use crate::physics::Body;
-
-/// What [`crate::log!`] calls. The `agb` feature is checked here, in this crate: inside
-/// the macro it would be the game's own features that are asked.
-#[doc(hidden)]
-pub fn log(args: core::fmt::Arguments<'_>) {
-    #[cfg(feature = "agb")]
-    agb::println!("{args}");
-    #[cfg(not(feature = "agb"))]
-    let _ = args;
-}
 
 /// The first word of a published block: `PSGS` in memory. A block that is still all
 /// zeros has not been published yet.

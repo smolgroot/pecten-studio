@@ -33,11 +33,12 @@ import ZoomOutIcon from '@mui/icons-material/ZoomOut'
 import Typography from '@mui/material/Typography'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { OVERLAYS, applyLive, splitVideo, drawShapes, indexSection, liveTaken, overlayShapes, pickAt, planLiveApply, readDebugMap, readLive, rowBox, rowKey, startAt, writeLive } from '@pecten-studio/core'
-import type { DebugMap, LiveView, Overlay, SectionIndex, StartSpot, Video } from '@pecten-studio/core'
+import type { DebugMap, LiveView, Loggable, Overlay, SectionIndex, StartSpot, Video } from '@pecten-studio/core'
 import { api, fileUrl } from '../api.ts'
 import type { PatchResult, RomInfo, ToolchainReport } from '../api.ts'
 import { dataUseLine } from '../datause.ts'
 import { useGameLog } from '../gamelog.ts'
+import { useStickToBottom } from '../stick.ts'
 import { useStudio } from '../store.ts'
 import { ui } from '../theme.ts'
 import { EntityList } from './inspector.tsx'
@@ -126,14 +127,7 @@ export function BuildPanel() {
   const stopBuild = useStudio((s) => s.stopBuild)
   const select = useStudio((s) => s.select)
   const ready = useStudio((s) => !!s.bundle?.docs.project)
-  const log = useRef<HTMLDivElement>(null)
-  const stick = useRef(true)
-
-  // Follow the output, unless it was scrolled up to read.
-  useEffect(() => {
-    const element = log.current
-    if (element && stick.current) element.scrollTop = element.scrollHeight
-  }, [build?.log.length])
+  const output = useStickToBottom(build?.log.length)
 
   const status = !build
     ? ''
@@ -159,11 +153,8 @@ export function BuildPanel() {
       <BuildSetup />
       <DataUse roms={build?.roms ?? {}} />
       <Box
-        ref={log}
-        onScroll={(event) => {
-          const el = event.currentTarget
-          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24
-        }}
+        ref={output.ref}
+        onScroll={output.onScroll}
         sx={{ flex: 1, minHeight: 0, overflow: 'auto', p: 2, fontFamily: 'ui-monospace, Menlo, Consolas, monospace', fontSize: ui(11), whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', bgcolor: '#161616' }}
       >
         {build?.command && <Box sx={{ color: 'text.secondary' }}>$ {build.command}</Box>}
@@ -197,7 +188,7 @@ class P extends AudioWorkletProcessor {
 registerProcessor('gba-audio', P)
 `
 
-interface Emulator {
+interface Emulator extends Loggable {
   step_frame: () => Uint8Array
   set_pressed_keys: (keys: number) => void
   take_audio_samples: () => Int16Array
@@ -208,9 +199,6 @@ interface Emulator {
   save_state: () => Uint8Array
   load_state: (data: Uint8Array) => void
   frame: () => Uint8Array
-  /** Both missing from cores older than US-025. */
-  set_debug_log_enabled?: (enabled: boolean) => void
-  take_debug_log?: () => string[]
   /** Missing from cores older than US-024. */
   read_video?: () => Uint8Array
   free: () => void
