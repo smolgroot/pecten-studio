@@ -3,7 +3,7 @@ import { existsSync, realpathSync, statSync, watch } from 'node:fs'
 import { BaseWindow, WebContentsView, clipboard, dialog, shell, utilityProcess } from 'electron'
 import type { UtilityProcess, WebContents } from 'electron'
 import type { HostMessage, HostRequest, HostStart } from '../../server/src/host.ts'
-import { CLOSE_DOCUMENT, TAB_BAR_HEIGHT } from './protocol.ts'
+import { CLOSE_DOCUMENT, DISMISS_AGENT, TAB_BAR_HEIGHT } from './protocol.ts'
 import type { BuildMarker, PageStatus, ShellState, TabState } from './protocol.ts'
 import { portCandidates, saveState, withRecent } from './state.ts'
 import type { DesktopState } from './state.ts'
@@ -132,8 +132,17 @@ export class Projects {
 
   /** Asks the active project's page to close its document tab in front. A project with no page yet ignores it. */
   closeDocument(): void {
+    this.tellActivePage(CLOSE_DOCUMENT)
+  }
+
+  /** Asks the active project's page to dismiss the agent's message. */
+  dismissAgent(): void {
+    this.tellActivePage(DISMISS_AGENT)
+  }
+
+  private tellActivePage(message: string): void {
     const contents = this.active ? this.tabs.get(this.active)?.view?.webContents : undefined
-    if (contents && !contents.isDestroyed()) contents.send(CLOSE_DOCUMENT)
+    if (contents && !contents.isDestroyed()) contents.send(message)
   }
 
   forget(root: string): void {

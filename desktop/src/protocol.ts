@@ -17,7 +17,7 @@ export interface PageStatus {
   errors: number
   warnings: number
   saveError: string | null
-  /** What a coding agent just did; sent only while it should be on screen. */
+  /** What a coding agent did; sent only while it should be on screen. */
   agent: { tool: string; summary: string; failed: boolean } | null
   /** Why the folder on disk is not being followed, when it is not. */
   offline: string | null
@@ -29,9 +29,13 @@ export interface PageBridge {
   status: (status: PageStatus) => void
   /** Calls the listener when the menu's Close Document (Ctrl+W) is used; returns a function that stops it. */
   onCloseDocument: (listener: () => void) => () => void
+  /** Calls the listener when the agent's message is dismissed from the tab bar or the menu; returns a function that stops it. */
+  onDismissAgent: (listener: () => void) => () => void
 }
 /** The message the main process sends a project page for Close Document. */
 export const CLOSE_DOCUMENT = 'close-document'
+/** The message the main process sends a project page to dismiss the agent's message. */
+export const DISMISS_AGENT = 'dismiss-agent'
 export interface ShellState {
   tabs: TabState[]
   active: string | null
@@ -47,5 +51,7 @@ export interface ShellBridge {
   close: (root: string) => void
   restart: (root: string) => void
   forget: (root: string) => void
+  /** Dismisses the agent's message of the project on screen. */
+  dismissAgent: () => void
 }
 export const TAB_BAR_HEIGHT = 38

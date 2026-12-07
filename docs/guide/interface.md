@@ -56,6 +56,7 @@ The open item is kept in the address bar (`#room:entry`, `#entities:sentry-bot`)
 - **Autosave.** Every edit saves by itself a moment after you make it. If a save fails, the top bar says so and the edit stays on screen.
 - **Undo and redo** work per document: `Ctrl+Z` and `Ctrl+Shift+Z`, up to 200 steps. Pixel images keep 100 steps.
 - **Live reload.** Files changed on disk by something else (your pixel editor, git, a coding agent) show up in the studio straight away. Edits you have not saved yet are kept.
+- **What an agent did** shows in the top bar when it works through [the studio's endpoint](./agents). An action that succeeded goes after a few seconds. One that failed stays until you dismiss it with the **x** beside it (Tab to it and press Enter), or until the agent's next action.
 - **Agent edits are undoable.** Ctrl+Z in the studio undoes a coding agent's change to a document like any other step.
 
 ## Problems

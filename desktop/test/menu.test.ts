@@ -13,6 +13,7 @@ function actions(): MenuActions {
     previousProject: vi.fn(),
     copyEndpoint: vi.fn(),
     reloadPages: vi.fn(),
+    dismissAgent: vi.fn(),
   }
 }
 
@@ -24,6 +25,18 @@ function fileItem(template: Item[], label: string): Item {
 }
 
 const click = (item: Item) => (item.click as () => void)()
+
+describe('the View menu', () => {
+  // The keyboard is in the project's page, which cannot tab into the tab bar's button.
+  it('dismisses the agent message from the keyboard', () => {
+    const acts = actions()
+    const view = menuTemplate(acts, { devTools: false }).find((item) => item.label === 'View')
+    const item = (view?.submenu as Item[]).find((entry) => entry.label === 'Dismiss Agent Message')!
+    expect(item.accelerator).toBe('CmdOrCtrl+Shift+M')
+    click(item)
+    expect(acts.dismissAgent).toHaveBeenCalledOnce()
+  })
+})
 
 describe('the File menu', () => {
   it('closes the document with Ctrl+W and the project with Ctrl+Shift+W', () => {

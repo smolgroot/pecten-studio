@@ -14,6 +14,7 @@ import { ThemeProvider } from '@mui/material/styles'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import logo from '../../app/public/logo.png'
+import { AgentNotice } from '../../app/src/agentnotice.tsx'
 import { ProblemCounts, TabMarker } from '../../app/src/status.tsx'
 import { theme } from '../../app/src/theme.ts'
 import { TAB_BAR_HEIGHT } from '../src/protocol.ts'
@@ -63,11 +64,7 @@ function ProjectTab({ tab, active }: { tab: TabState; active: boolean }) {
 function PageStatusBar({ page }: { page: PageStatus }) {
   return (
     <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 2, px: 2, flexShrink: 1, minWidth: 0 }}>
-      {page.agent && (
-        <Typography variant="body2" color={page.agent.failed ? 'warning.main' : 'primary.main'} role="status" noWrap title={page.agent.summary} sx={{ minWidth: 0 }}>
-          Agent · {page.agent.tool}: {page.agent.summary}
-        </Typography>
-      )}
+      {page.agent && <AgentNotice agent={page.agent} onDismiss={() => pecten.dismissAgent()} />}
       {page.saveError && (
         <Typography variant="body2" color="error" role="alert" noWrap title={page.saveError} sx={{ minWidth: 0 }}>
           Not saved: {page.saveError}
