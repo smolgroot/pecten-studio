@@ -19,6 +19,7 @@ function actions(): MenuActions {
     zoomIn: vi.fn(),
     zoomOut: vi.fn(),
     actualSize: vi.fn(),
+    switchFocus: vi.fn(),
   }
 }
 
@@ -40,6 +41,16 @@ describe('the View menu', () => {
     expect(item.accelerator).toBe('CmdOrCtrl+Shift+M')
     click(item)
     expect(acts.dismissAgent).toHaveBeenCalledOnce()
+  })
+})
+
+describe('F6', () => {
+  it('moves the focus between the tab bar and the page', () => {
+    const acts = actions()
+    const view = menuTemplate(acts, { devTools: false, mac: false }).find((item) => item.label === 'View')
+    const item = (view?.submenu as Item[]).find((entry) => entry.accelerator === 'F6')!
+    click(item)
+    expect(acts.switchFocus).toHaveBeenCalledOnce()
   })
 })
 

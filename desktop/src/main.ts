@@ -63,6 +63,7 @@ function buildMenu(projects: Projects): void {
       zoomIn: () => projects.zoomIn(),
       zoomOut: () => projects.zoomOut(),
       actualSize: () => projects.actualSize(),
+      switchFocus: () => projects.switchFocus(),
     },
     { devTools: !app.isPackaged, mac: process.platform === 'darwin' },
   )
@@ -103,7 +104,9 @@ function start(): void {
   })
   ipcMain.on('open', fromShell((root) => projects.open(root)))
   ipcMain.on('activate', fromShell((root) => projects.activate(root)))
-  ipcMain.on('close', fromShell((root) => void projects.close(root)))
+  ipcMain.on('close', (event, root: unknown, keepFocus: unknown) => {
+    if (event.sender === contents && typeof root === 'string') void projects.close(root, keepFocus === true)
+  })
   ipcMain.on('restart', fromShell((root) => void projects.restart(root)))
   ipcMain.on('forget', fromShell((root) => projects.forget(root)))
   ipcMain.on('dismiss-agent', (event) => {

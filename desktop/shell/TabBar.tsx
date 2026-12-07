@@ -33,16 +33,19 @@ export interface Detail {
 }
 type Open = (title: string, text: string, opener: HTMLElement) => void
 
-function ProjectTab({ tab, active }: { tab: TabState; active: boolean }) {
+function ProjectTab({ tab, active, stop, onFocus, onDelete }: { tab: TabState; active: boolean; stop: boolean; onFocus: () => void; onDelete: () => void }) {
   return (
     <Tooltip title={tab.root} enterDelay={700}>
       <Box
         role="tab"
-        tabIndex={0}
+        tabIndex={stop ? 0 : -1}
         aria-selected={active}
+        aria-keyshortcuts="Delete"
+        onFocus={onFocus}
         onClick={() => pecten.activate(tab.root)}
         onKeyDown={(event) => {
           if (event.key === 'Enter' || event.key === ' ') pecten.activate(tab.root)
+          else if (event.key === 'Delete') onDelete()
         }}
         // A middle click closes; it must not start the browser's scrolling instead.
         onMouseDown={(event) => {
@@ -60,15 +63,19 @@ function ProjectTab({ tab, active }: { tab: TabState; active: boolean }) {
       >
         <TabMarker status={tab.status} error={tab.error} build={tab.build} />
         <Typography noWrap color="inherit" sx={{ flex: 1, minWidth: 0 }}>{tab.name}</Typography>
-        <IconButton
-          aria-label={`Close ${tab.name}`}
+        {/* For the mouse only: a tab holds no other controls, and the keyboard has Delete. */}
+        <Box
+          component="span"
+          aria-hidden
+          title={`Close ${tab.name}`}
           onClick={(event) => {
             event.stopPropagation()
             pecten.close(tab.root)
           }}
+          sx={{ display: 'flex', flexShrink: 0, p: 0.75, borderRadius: 1, '&:hover': { bgcolor: 'action.hover' } }}
         >
           <CloseIcon />
-        </IconButton>
+        </Box>
       </Box>
     </Tooltip>
   )
@@ -202,7 +209,7 @@ function MoreTabs({ side, count, list }: { side: 'left' | 'right'; count: number
   const Arrow = side === 'left' ? ChevronLeftIcon : ChevronRightIcon
   return (
     // A title, not a Tooltip: above a project the page is only as tall as this strip.
-    <ButtonBase data-focus-inset aria-label={label} title={label} disabled={!count} onClick={() => intoView(outOfSight(list.current!, side)[0])}
+    <ButtonBase data-focus-inset tabIndex={-1} aria-label={label} title={label} disabled={!count} onClick={() => intoView(outOfSight(list.current!, side)[0])}
       sx={{ flexShrink: 0, width: 36, justifyContent: 'center', color: 'text.primary', typography: 'body2', borderRight: 1, borderColor: 'divider', '&.Mui-disabled': { color: 'text.disabled' } }}
     >
       {side === 'left' && <Arrow />}
@@ -212,12 +219,42 @@ function MoreTabs({ side, count, list }: { side: 'left' | 'right'; count: number
   )
 }
 
-/** The open projects. Those that do not fit are scrolled to, by the buttons or the wheel. */
+/** Where an arrow, Home or End takes the focus from the tab at `from`; the ends join up. */
+function tabAfter(key: string, from: number, count: number): number | null {
+  if (key === 'ArrowLeft') return (from + count - 1) % count
+  if (key === 'ArrowRight') return (from + 1) % count
+  if (key === 'Home') return 0
+  return key === 'End' ? count - 1 : null
+}
+
+// The ring is asked for: after a mouse click, a focus moved by script would otherwise show none.
+function focusTab(tab: Element | null | undefined): void {
+  ;(tab as HTMLElement | null | undefined)?.focus({ focusVisible: true } as FocusOptions)
+}
+
+/**
+ * The open projects, one Tab stop in all. Those that do not fit are scrolled to, by the arrow keys,
+ * the buttons or the wheel.
+ */
 function TabStrip({ state }: { state: ShellState }) {
   const strip = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const [hidden, setHidden] = useState({ overflow: false, left: 0, right: 0 })
   const [width, setWidth] = useState(0)
+  // The tab the arrow keys have reached; null leaves the Tab stop on the active one.
+  const [reached, setReached] = useState<string | null>(null)
+  const stop = state.tabs.some((tab) => tab.root === reached) ? reached : state.active
+  const deleted = useRef<{ root: string; index: number } | null>(null)
+
+  // F6 in a project's page.
+  useEffect(() => pecten.onFocusTabs(() => focusTab(list.current!.querySelector('[aria-selected="true"]'))), [])
+  // A tab closed with Delete hands the focus to the one that takes its place.
+  useLayoutEffect(() => {
+    const gone = deleted.current
+    if (!gone || state.tabs.some((tab) => tab.root === gone.root)) return
+    deleted.current = null
+    focusTab(list.current!.children[Math.min(gone.index, state.tabs.length - 1)])
+  }, [state.tabs])
 
   const measure = useCallback(() => {
     const overflow = list.current!.scrollWidth > strip.current!.clientWidth + 1
@@ -241,12 +278,33 @@ function TabStrip({ state }: { state: ShellState }) {
     <Box ref={strip} sx={{ display: 'flex', alignItems: 'stretch', flex: '0 1 auto', minWidth: 0 }}>
       {hidden.overflow && <MoreTabs side="left" count={hidden.left} list={list} />}
       <Box ref={list} role="tablist" aria-label="Open projects" onScroll={measure}
+        onKeyDown={(event) => {
+          // With a modifier the arrows are the menu's Back and Forward.
+          if (event.altKey || event.ctrlKey || event.metaKey) return
+          const tabs = [...event.currentTarget.children]
+          const next = tabAfter(event.key, tabs.indexOf(event.target as Element), tabs.length)
+          if (next === null) return
+          event.preventDefault()
+          focusTab(tabs[next])
+          intoView(tabs[next])
+        }}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setReached(null)
+        }}
         onWheel={(event) => {
           event.currentTarget.scrollLeft += event.deltaY
         }}
         sx={{ display: 'flex', alignItems: 'stretch', flex: '0 1 auto', minWidth: 0, overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'none' }}
       >
-        {state.tabs.map((tab) => <ProjectTab key={tab.root} tab={tab} active={tab.root === state.active} />)}
+        {state.tabs.map((tab, index) => (
+          <ProjectTab key={tab.root} tab={tab} active={tab.root === state.active} stop={tab.root === stop}
+            onFocus={() => setReached(tab.root)}
+            onDelete={() => {
+              deleted.current = { root: tab.root, index }
+              pecten.close(tab.root, true)
+            }}
+          />
+        ))}
       </Box>
       {hidden.overflow && <MoreTabs side="right" count={hidden.right} list={list} />}
     </Box>

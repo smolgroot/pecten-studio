@@ -41,6 +41,8 @@ describe.skipIf(!existsSync(chromium.executablePath()))('the project tab strip',
     await page.addInitScript((initial: ShellState) => {
       let listener: (next: ShellState) => void = () => {}
       let current = initial
+      let focusTabs = () => {}
+      const closed: Array<[string, boolean]> = []
       const activate = (root: string) => {
         current = { ...current, active: root }
         listener(current)
@@ -52,8 +54,23 @@ describe.skipIf(!existsSync(chromium.executablePath()))('the project tab strip',
             listener(current)
           },
           activate,
+          close: (root: string, keepFocus?: boolean) => {
+            closed.push([root, !!keepFocus])
+            const index = current.tabs.findIndex((tab) => tab.root === root)
+            const rest = current.tabs.filter((tab) => tab.root !== root)
+            current = { ...current, tabs: rest, active: current.active === root ? (rest[Math.min(index, rest.length - 1)]?.root ?? null) : current.active }
+            listener(current)
+          },
+          openFolder: () => {},
+          onFocusTabs: (next: () => void) => {
+            focusTabs = next
+            return () => {}
+          },
           resize: () => {},
         },
+        closedTabs: closed,
+        // What F6 in a project's page does: the main process asks for the active tab.
+        pressF6: () => focusTabs(),
         // What Ctrl+Tab does: the main process picks another project and says so.
         showProject: activate,
       })
@@ -163,6 +180,74 @@ describe.skipIf(!existsSync(chromium.executablePath()))('the project tab strip',
     const box = (await first.boundingBox())!
     expect(box.x + box.width).toBeLessThanOrEqual(720)
     expect(await inView(page, names[0]!)).toBe(true)
+    await page.close()
+  })
+
+  const three = { ...state, tabs: tabs.slice(0, 3), active: tabs[1]!.root }
+  const focused = (page: Page) => page.evaluate(() => (document.activeElement?.getAttribute('role') === 'tab' ? document.activeElement.textContent : (document.activeElement?.getAttribute('aria-label') ?? '')))
+  const closed = (page: Page) => page.evaluate(() => (window as unknown as { closedTabs: unknown[] }).closedTabs)
+
+  it('is one Tab stop, on the active tab, even when tabs are out of sight', async () => {
+    for (const shown of [three, { ...state, active: tabs[1]!.root }]) {
+      const page = await open(720, shown)
+      await settled(page)
+      await page.keyboard.press('Tab')
+      expect(await focused(page)).toBe(names[1])
+      await page.keyboard.press('Tab')
+      expect(await focused(page)).toBe('Open folder')
+      await page.keyboard.press('Shift+Tab')
+      expect(await focused(page)).toBe(names[1])
+      await page.keyboard.press('Shift+Tab')
+      expect(await focused(page)).toBe('')
+      await page.close()
+    }
+  })
+
+  it('moves with Left, Right, Home and End without opening, and opens with Enter or Space', async () => {
+    const page = await open(720)
+    await page.keyboard.press('Tab')
+    for (const [key, name] of [['ArrowRight', names[1]], ['End', names.at(-1)], ['ArrowRight', names[0]], ['ArrowLeft', names.at(-1)], ['Home', names[0]], ['End', names.at(-1)]] as const) {
+      await page.keyboard.press(key)
+      expect(await focused(page)).toBe(name)
+      await expect.poll(() => inView(page, name!)).toBe(true)
+    }
+    expect(await selected(page)).toBe(names[0])
+    await page.keyboard.press('Enter')
+    expect(await selected(page)).toBe(names.at(-1))
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('Space')
+    expect(await selected(page)).toBe(names.at(-2))
+    await page.close()
+  })
+
+  it('closes with Delete and stays in the strip, on the neighbouring tab', async () => {
+    const page = await open(900, three)
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Delete')
+    await expect.poll(() => focused(page)).toBe(names[1])
+    await page.keyboard.press('Delete')
+    await expect.poll(() => focused(page)).toBe(names[0])
+    expect(await closed(page)).toEqual([[tabs[2]!.root, true], [tabs[1]!.root, true]])
+    await page.close()
+  })
+
+  it('keeps the close sign for the mouse, with no role and no Tab stop', async () => {
+    const page = await open(900, three)
+    const tab = page.getByRole('tab', { name: names[2] })
+    expect(await tab.locator('button, [role], [tabindex]').evaluateAll((all) => all.filter((el) => !el.closest('[aria-hidden="true"]') || el.getAttribute('role') === 'button' || el.hasAttribute('tabindex')).length)).toBe(0)
+    await tab.getByTitle(`Close ${names[2]}`).click()
+    expect(await closed(page)).toEqual([[tabs[2]!.root, false]])
+    expect(await selected(page)).toBe(names[1])
+    await page.close()
+  })
+
+  it('takes the focus to the active tab when the page asks, with a ring', async () => {
+    const page = await open(720)
+    await page.getByRole('button', { name: 'Open folder' }).click()
+    await page.evaluate(() => (window as unknown as { pressF6: () => void }).pressF6())
+    expect(await focused(page)).toBe(names[0])
+    expect(await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle)).toBe('solid')
     await page.close()
   })
 })
