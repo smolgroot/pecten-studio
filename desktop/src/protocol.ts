@@ -22,8 +22,18 @@ export interface PageStatus {
   /** Why the folder on disk is not being followed, when it is not. */
   offline: string | null
   /** Whether the built ROM matches the project: up to date, patched or needs build. */
-  rom: { text: string; detail: string; tone: 'ok' | 'warning' | 'quiet' } | null
+  rom: {
+    text: string
+    detail: string
+    tone: 'ok' | 'warning' | 'quiet'
+    /** What would bring the ROM up to date, shown as a button. */
+    action: RomAction | null
+    mode: 'dev' | 'release'
+    /** The page is already carrying the action out. */
+    busy: boolean
+  } | null
 }
+export type RomAction = 'build' | 'patch'
 /** What a project page and the desktop app say to each other, as `window.pectenPage`. */
 export interface PageBridge {
   status: (status: PageStatus) => void
@@ -31,11 +41,15 @@ export interface PageBridge {
   onCloseDocument: (listener: () => void) => () => void
   /** Calls the listener when the agent's message is dismissed from the tab bar or the menu; returns a function that stops it. */
   onDismissAgent: (listener: () => void) => () => void
+  /** Calls the listener when the tab strip's Build or Patch button is used; returns a function that stops it. */
+  onRomAction: (listener: (action: RomAction) => void) => () => void
 }
 /** The message the main process sends a project page for Close Document. */
 export const CLOSE_DOCUMENT = 'close-document'
 /** The message the main process sends a project page to dismiss the agent's message. */
 export const DISMISS_AGENT = 'dismiss-agent'
+/** The message the main process sends a project page for Build or Patch. */
+export const ROM_ACTION = 'rom-action'
 export interface ShellState {
   tabs: TabState[]
   active: string | null
@@ -53,5 +67,11 @@ export interface ShellBridge {
   forget: (root: string) => void
   /** Dismisses the agent's message of the project on screen. */
   dismissAgent: () => void
+  /** Builds or patches that project's ROM, as its page's own top bar would. */
+  romAction: (root: string, action: RomAction) => void
+  /** How tall the tab bar and anything open under it are now, so the page can sit below. */
+  resize: (height: number) => void
 }
 export const TAB_BAR_HEIGHT = 38
+/** The height of the panel that shows a status in full. */
+export const DETAIL_HEIGHT = 160

@@ -4,6 +4,7 @@ import CloseIcon from '@mui/icons-material/Close'
 import FolderOpenIcon from '@mui/icons-material/FolderOpenOutlined'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
+import ButtonBase from '@mui/material/ButtonBase'
 import CssBaseline from '@mui/material/CssBaseline'
 import IconButton from '@mui/material/IconButton'
 import List from '@mui/material/List'
@@ -11,15 +12,17 @@ import ListItemButton from '@mui/material/ListItemButton'
 import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import { ThemeProvider } from '@mui/material/styles'
-import { StrictMode, useEffect, useState } from 'react'
+import { StrictMode, useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import logo from '../../app/public/logo.png'
 import { AgentNotice } from '../../app/src/agentnotice.tsx'
 import { ProblemCounts, TabMarker } from '../../app/src/status.tsx'
-import { theme } from '../../app/src/theme.ts'
-import { TAB_BAR_HEIGHT } from '../src/protocol.ts'
-import type { PageStatus, ShellBridge, ShellState, TabState } from '../src/protocol.ts'
 import { colours } from '../../app/src/colours.ts'
+import { theme } from '../../app/src/theme.ts'
+import { DETAIL_HEIGHT, TAB_BAR_HEIGHT } from '../src/protocol.ts'
+import { splitFirstSentence } from '../src/status.ts'
+import type { PageStatus, ShellBridge, ShellState, TabState } from '../src/protocol.ts'
 
 const pecten = (window as unknown as { pecten: ShellBridge }).pecten
 
@@ -60,35 +63,112 @@ function ProjectTab({ tab, active }: { tab: TabState; active: boolean }) {
   )
 }
 
-/** What the active project's page would show in its own top bar. */
-function PageStatusBar({ page }: { page: PageStatus }) {
+/** A status in full, as it was when it was opened. */
+interface Detail {
+  root: string
+  title: string
+  text: string
+  opener: HTMLElement
+}
+type Open = (title: string, text: string, opener: HTMLElement) => void
+
+/** A status cut to fit the bar; pressing it shows it in full. */
+function StatusText({ title, full, colour, onOpen, children }: { title: string; full: string; colour: string; onOpen: Open; children: ReactNode }) {
   return (
-    <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 2, px: 2, flexShrink: 1, minWidth: 0 }}>
-      {page.agent && <AgentNotice agent={page.agent} onDismiss={() => pecten.dismissAgent()} />}
-      {page.saveError && (
-        <Typography variant="body2" color="error" role="alert" noWrap title={page.saveError} sx={{ minWidth: 0 }}>
-          Not saved: {page.saveError}
-        </Typography>
+    <ButtonBase
+      title={full}
+      onClick={(event) => onOpen(title, full, event.currentTarget)}
+      sx={{ minWidth: 0, maxWidth: '100%', borderRadius: 1, px: 0.5, color: colour }}
+    >
+      <Typography variant="body2" color="inherit" noWrap>{children}</Typography>
+    </ButtonBase>
+  )
+}
+
+// Gives up its room long before a "Not saved" message does, but stays wide enough to press.
+const GIVES_WAY = { display: 'flex', flex: '0 1000 auto', minWidth: 32 } as const
+// Items with nothing to press can go altogether.
+const GOES = { display: 'flex', alignItems: 'center', gap: 1, flex: '0 1000 auto', minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' } as const
+
+/** What the active project's page would show in its own top bar. */
+function PageStatusBar({ root, page, onOpen }: { root: string; page: PageStatus; onOpen: Open }) {
+  const [first, rest] = splitFirstSentence(page.saveError ?? '')
+  const rom = page.rom
+  return (
+    <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1, px: 2, flex: '0 1 auto', minWidth: 0 }}>
+      {page.agent && (
+        <AgentNotice agent={page.agent} onDismiss={() => pecten.dismissAgent()} onOpen={(full, opener) => onOpen('Agent', full, opener)} sx={GIVES_WAY} />
       )}
-      {/* Text only: the Build and Play panels in the page have the buttons. */}
-      {page.rom && (
-        <Typography variant="body2" role="status" noWrap title={page.rom.detail} color={page.rom.tone === 'ok' ? 'success.main' : page.rom.tone === 'warning' ? 'warning.main' : 'text.secondary'} sx={{ minWidth: 0 }}>
-          {page.rom.text}
-        </Typography>
+      {page.saveError && (
+        <Box role="alert" sx={{ display: 'flex', flex: '0 1 auto', minWidth: 220 }}>
+          <ButtonBase
+            title={page.saveError}
+            onClick={(event) => onOpen('Not saved', page.saveError!, event.currentTarget)}
+            sx={{ minWidth: 0, borderRadius: 1, px: 0.5, color: 'error.main', textAlign: 'left' }}
+          >
+            {/* The first sentence wraps, and the bar grows if it must, rather than being cut. */}
+            <Typography variant="body2" color="inherit" data-testid="first-sentence" sx={{ flex: '0 1 auto', lineHeight: 1.2, overflowWrap: 'anywhere' }}>
+              Not saved: {first}
+            </Typography>
+            {rest && <Typography variant="body2" color="inherit" noWrap sx={{ flex: '0 1000 auto', minWidth: 0, ml: 0.5 }}>{rest}</Typography>}
+          </ButtonBase>
+        </Box>
+      )}
+      {rom && (
+        <>
+          <Box role="status" sx={GIVES_WAY}>
+            <StatusText title="ROM" full={`${rom.text}\n${rom.detail}`} colour={rom.tone === 'ok' ? 'success.main' : rom.tone === 'warning' ? 'warning.main' : 'text.secondary'} onOpen={onOpen}>
+              {rom.text}
+            </StatusText>
+          </Box>
+          {rom.action && (
+            <Button size="small" variant="outlined" disabled={rom.busy} onClick={() => pecten.romAction(root, rom.action!)} sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
+              {rom.action === 'build' ? `Build ${rom.mode}` : 'Patch'}
+            </Button>
+          )}
+        </>
       )}
       {page.initialised && (
-        <ProblemCounts errors={page.errors} warnings={page.warnings} />
+        <Box sx={page.saveError ? GOES : { display: 'flex', flexShrink: 0 }}>
+          <ProblemCounts errors={page.errors} warnings={page.warnings} />
+        </Box>
       )}
-      {page.offline && <Typography variant="body2" color="warning.main" role="status" noWrap sx={{ flexShrink: 0 }}>{page.offline}</Typography>}
+      {page.offline && (
+        <Box role="status" sx={page.saveError ? GOES : { flexShrink: 0 }}>
+          <Typography variant="body2" color="warning.main" noWrap>{page.offline}</Typography>
+        </Box>
+      )}
+    </Box>
+  )
+}
+
+/** A status in full, under the tab bar until it is closed. */
+function DetailPanel({ detail, onClose }: { detail: Detail; onClose: () => void }) {
+  const close = useRef<HTMLButtonElement>(null)
+  useEffect(() => close.current?.focus(), [detail])
+  return (
+    <Box
+      role="region"
+      aria-label={`${detail.title} in full`}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') onClose()
+      }}
+      sx={{ height: DETAIL_HEIGHT, flexShrink: 0, boxSizing: 'border-box', display: 'flex', alignItems: 'flex-start', gap: 2, p: 2, bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider' }}
+    >
+      <Box tabIndex={0} sx={{ flex: 1, minWidth: 0, height: '100%', overflow: 'auto' }}>
+        <Typography variant="body2" sx={{ fontWeight: 700 }}>{detail.title}</Typography>
+        <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', userSelect: 'text' }}>{detail.text}</Typography>
+      </Box>
+      <IconButton ref={close} aria-label="Close" onClick={onClose}><CloseIcon /></IconButton>
     </Box>
   )
 }
 
 /** One line: the app's name, the open projects, and the active project's status. */
-function TabBar({ state }: { state: ShellState }) {
+function TabBar({ state, onOpen }: { state: ShellState; onOpen: Open }) {
   const page = state.tabs.find((tab) => tab.root === state.active)?.page
   return (
-    <Box component="header" sx={{ height: TAB_BAR_HEIGHT, flexShrink: 0, display: 'flex', alignItems: 'stretch', bgcolor: 'background.bar', borderBottom: 1, borderColor: 'divider', overflow: 'hidden' }}>
+    <Box component="header" sx={{ minHeight: TAB_BAR_HEIGHT, flexShrink: 0, display: 'flex', alignItems: 'stretch', bgcolor: 'background.bar', borderBottom: 1, borderColor: 'divider', overflow: 'hidden' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, flexShrink: 0, borderRight: 1, borderColor: 'divider' }}>
         <Box component="img" src={logo} alt="" sx={{ height: TAB_BAR_HEIGHT - 16, width: 'auto', imageRendering: 'pixelated' }} />
         <Typography noWrap sx={{ fontWeight: 700, letterSpacing: 0.4 }}>Pecten Studio</Typography>
@@ -99,7 +179,7 @@ function TabBar({ state }: { state: ShellState }) {
       <Tooltip title="Open folder (Ctrl+O)">
         <IconButton aria-label="Open folder" onClick={() => pecten.openFolder()} sx={{ alignSelf: 'center', mx: 1, flexShrink: 0 }}><AddIcon /></IconButton>
       </Tooltip>
-      {page && <PageStatusBar page={page} />}
+      {page && <PageStatusBar root={state.active!} page={page} onOpen={onOpen} />}
     </Box>
   )
 }
@@ -157,11 +237,29 @@ function TabStatus({ tab }: { tab: TabState }) {
 function Shell() {
   const [state, setState] = useState<ShellState | null>(null)
   useEffect(() => pecten.onState(setState), [])
+  const [detail, setDetail] = useState<Detail | null>(null)
+  const active = state?.tabs.find((tab) => tab.root === state.active)
+  // The panel belongs to one project, so it is out of sight while another is in front.
+  const shown = detail && detail.root === active?.root && active.page ? detail : null
+  // The project's page sits below the bar and the panel, whatever height they come to.
+  const [top, setTop] = useState<HTMLElement | null>(null)
+  useEffect(() => {
+    if (!top) return
+    const observer = new ResizeObserver(() => pecten.resize(top.getBoundingClientRect().height))
+    observer.observe(top)
+    return () => observer.disconnect()
+  }, [top])
   if (!state) return null
-  const active = state.tabs.find((tab) => tab.root === state.active)
+  const closeDetail = () => {
+    if (detail?.opener.isConnected) detail.opener.focus()
+    setDetail(null)
+  }
   return (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', bgcolor: 'background.default' }}>
-      {state.tabs.length > 0 && <TabBar state={state} />}
+      <Box ref={setTop} sx={{ flexShrink: 0 }}>
+        {state.tabs.length > 0 && <TabBar state={state} onOpen={(title, text, opener) => setDetail({ root: state.active!, title, text, opener })} />}
+        {shown && <DetailPanel detail={shown} onClose={closeDetail} />}
+      </Box>
       {(!active || active.status !== 'ready') && (
         <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto', display: 'grid', placeItems: 'center', p: 4 }}>
           {active ? <TabStatus tab={active} /> : <Welcome state={state} />}
