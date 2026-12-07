@@ -13,5 +13,7 @@ const bridge: ShellBridge = {
   close: (root) => ipcRenderer.send('close', root),
   restart: (root) => ipcRenderer.send('restart', root),
   forget: (root) => ipcRenderer.send('forget', root),
+  romAction: (root, action) => ipcRenderer.send('rom-action', root, action),
+  resize: (height) => ipcRenderer.send('resize', height),
 }
 contextBridge.exposeInMainWorld('pecten', bridge)

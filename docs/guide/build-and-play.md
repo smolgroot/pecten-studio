@@ -52,7 +52,7 @@ The top bar says whether the built ROM is what a build would make now. It shows 
 | **Building…** | A build is running. |
 | **Not built** | There is no ROM yet. A **Build dev** button runs the build. |
 
-Hover over the label to see every reason. The state is checked again after each saved change, build and patch. At phone width the label is hidden to leave room for the project's name; the **Build** panel is a tap away. In the [desktop app](./desktop), the same label sits at the right of the tab row, without the buttons: use the **Build** and **Play** panels.
+Hover over the label to see every reason. The state is checked again after each saved change, build and patch. At phone width the label is hidden to leave room for the project's name; the **Build** panel is a tap away. In the [desktop app](./desktop), the same label and buttons sit at the right of the tab row; click the label to [read it in full](./desktop#status-in-the-tab-row).
 
 The reasons are in the project's terms:
 

@@ -107,7 +107,7 @@ function Centre({ children }: { children: React.ReactNode }) {
 }
 
 /** Set when the page runs as a tab of the desktop app (see desktop/src/page-preload.ts). */
-const desktop = (window as unknown as { pectenPage?: { status: (status: unknown) => void; onCloseDocument?: (listener: () => void) => () => void } }).pectenPage
+const desktop = (window as unknown as { pectenPage?: { status: (status: unknown) => void; onCloseDocument?: (listener: () => void) => () => void; onRomAction?: (listener: (action: 'build' | 'patch') => void) => () => void } }).pectenPage
 
 /** The ROM's state in a few words, the reasons in full, and what would bring it up to date. */
 export function romLabel(rom: RomStatus): { text: string; detail: string; tone: 'ok' | 'warning' | 'quiet'; action: 'build' | 'patch' | null } {
@@ -132,21 +132,17 @@ export function romLabel(rom: RomStatus): { text: string; detail: string; tone: 
 
 /** Up to date, patched or needs build, with the button that fixes it. */
 function RomState({ rom }: { rom: RomStatus }) {
-  const runBuild = useStudio((s) => s.runBuild)
+  const romAction = useStudio((s) => s.romAction)
+  const patching = useStudio((s) => s.patching)
   const label = romLabel(rom)
-  const [patching, setPatching] = useState(false)
-  const patch = () => {
-    setPatching(true)
-    void api.patch(rom.mode).catch(() => undefined).finally(() => setPatching(false))
-  }
   return (
     // At phone width the project's name needs the room; the Build tab is a tap away.
     <Box role="status" aria-label={label.text} sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center', gap: 1, minWidth: 0 }}>
       <Typography variant="body2" noWrap title={label.detail} color={label.tone === 'ok' ? 'success.main' : label.tone === 'warning' ? 'warning.main' : 'text.secondary'} sx={{ maxWidth: '32vw' }}>
         {label.text}
       </Typography>
-      {label.action === 'build' && <Button size="small" variant="outlined" onClick={() => void runBuild(rom.mode)}>Build {rom.mode}</Button>}
-      {label.action === 'patch' && <Button size="small" variant="outlined" disabled={patching} onClick={patch}>Patch</Button>}
+      {label.action === 'build' && <Button size="small" variant="outlined" onClick={() => void romAction('build')}>Build {rom.mode}</Button>}
+      {label.action === 'patch' && <Button size="small" variant="outlined" disabled={patching} onClick={() => void romAction('patch')}>Patch</Button>}
     </Box>
   )
 }
@@ -158,6 +154,7 @@ function TopBar() {
   const saveError = useStudio((s) => s.saveError)
   const agent = useStudio((s) => s.agent)
   const rom = useStudio((s) => s.rom)
+  const patching = useStudio((s) => s.patching)
   // What an agent just did stays up for a few seconds.
   const [agentShown, setAgentShown] = useState(false)
   useEffect(() => {
@@ -180,9 +177,11 @@ function TopBar() {
       saveError: saveError ?? null,
       agent: shownAgent && { tool: shownAgent.tool, summary: shownAgent.summary, failed: !!shownAgent.failed },
       offline,
-      rom: rom && bundle?.initialised ? (({ text, detail, tone }) => ({ text, detail, tone }))(romLabel(rom)) : null,
+      rom: rom && bundle?.initialised ? { ...romLabel(rom), mode: rom.mode, busy: patching } : null,
     })
-  }, [bundle?.initialised, errors, warnings, saveError, shownAgent, offline, rom])
+  }, [bundle?.initialised, errors, warnings, saveError, shownAgent, offline, rom, patching])
+  // The tab strip's Build and Patch buttons.
+  useEffect(() => desktop?.onRomAction?.((action) => void useStudio.getState().romAction(action)), [])
   if (desktop) return null
 
   return (

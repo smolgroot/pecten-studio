@@ -128,6 +128,10 @@ interface StudioState {
   /** Runs a build and streams its output into `build.log`. */
   runBuild: (mode: 'dev' | 'release') => Promise<void>
   stopBuild: () => Promise<void>
+  /** Builds or patches the ROM the top bar's state is about. */
+  romAction: (action: 'build' | 'patch') => Promise<void>
+  /** A patch asked for from the top bar is running. */
+  patching: boolean
   history: Record<string, History>
   /** Why the last undo or redo did nothing, if it did not: shown where the author made the change. */
   notice: string | null
@@ -249,6 +253,15 @@ export const useStudio = create<StudioState>((set, get) => {
       } catch (error) {
         set({ saveError: `Build: ${(error as Error).message}` })
       }
+    },
+    patching: false,
+    romAction: async (action) => {
+      const mode = get().rom?.mode
+      if (!mode) return
+      if (action === 'build') return get().runBuild(mode)
+      set({ patching: true })
+      await api.patch(mode).catch(() => undefined)
+      set({ patching: false })
     },
     stopBuild: async () => {
       await api.stopBuild().catch(() => undefined)

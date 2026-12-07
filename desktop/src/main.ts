@@ -99,6 +99,12 @@ function start(): void {
   ipcMain.on('close', fromShell((root) => void projects.close(root)))
   ipcMain.on('restart', fromShell((root) => void projects.restart(root)))
   ipcMain.on('forget', fromShell((root) => projects.forget(root)))
+  ipcMain.on('rom-action', (event, root: unknown, action: unknown) => {
+    if (event.sender === contents && typeof root === 'string') projects.romAction(root, action)
+  })
+  ipcMain.on('resize', (event, height: unknown) => {
+    if (event.sender === contents && typeof height === 'number' && Number.isFinite(height)) projects.resizeBar(height)
+  })
   ipcMain.on('page-status', (event, status: unknown) => projects.pageStatus(event.sender, status))
   void contents.loadFile(path.join(__dirname, 'shell/index.html'))
 

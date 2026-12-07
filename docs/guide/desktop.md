@@ -58,9 +58,15 @@ Ctrl+W closes the document tab in front (a room, a sprite, a tileset), as in a c
 
 Opening a folder that is already open shows its tab. Starting the app again with a folder adds it to the window that is already running. The tabs that were open come back the next time the app starts.
 
-Each project runs on its own: its undo history, build and emulator are separate from the others. A build keeps running while you work in another tab, and a dot on the tab shows whether it is running, succeeded or failed. At the right of the tab row, the current project's errors and warnings and its [ROM state](./build-and-play#rom-state-in-the-top-bar) are shown, as the top bar does in the browser. The game in Play pauses while its tab is hidden.
+Each project runs on its own: its undo history, build and emulator are separate from the others. A build keeps running while you work in another tab, and a dot on the tab shows whether it is running, succeeded or failed. The right of the tab row shows the current project's [status](#status-in-the-tab-row). The game in Play pauses while its tab is hidden.
 
 Closing a tab writes any edit not yet saved. Closing a tab that is building asks first, because it stops the build.
+
+## Status in the tab row
+
+At the right of the tab row, the app shows what the top bar shows in the browser: errors and warnings, the [ROM state](./build-and-play#rom-state-in-the-top-bar) with its **Build dev** or **Patch** button, what a coding agent just did, and why an edit was not saved.
+
+These messages are cut to fit. Click one, or focus it and press Enter, to read it in full in a panel under the tab row. The panel stays until you close it with its **x** or Escape. A **Not saved** message always shows at least its first sentence, taking room from the other items.
 
 ## Building a game
 

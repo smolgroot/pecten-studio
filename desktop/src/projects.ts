@@ -3,10 +3,11 @@ import { existsSync, realpathSync, statSync, watch } from 'node:fs'
 import { BaseWindow, WebContentsView, clipboard, dialog, shell, utilityProcess } from 'electron'
 import type { UtilityProcess, WebContents } from 'electron'
 import type { HostMessage, HostRequest, HostStart } from '../../server/src/host.ts'
-import { CLOSE_DOCUMENT, TAB_BAR_HEIGHT } from './protocol.ts'
-import type { BuildMarker, PageStatus, ShellState, TabState } from './protocol.ts'
+import { CLOSE_DOCUMENT, ROM_ACTION, TAB_BAR_HEIGHT } from './protocol.ts'
+import type { BuildMarker, ShellState, TabState } from './protocol.ts'
 import { portCandidates, saveState, withRecent } from './state.ts'
 import type { DesktopState } from './state.ts'
+import { allowsRomAction, readPageStatus } from './status.ts'
 
 export interface Paths {
   host: string
@@ -28,27 +29,6 @@ interface Tab extends TabState {
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 const isWeb = (url: string) => /^https?:\/\//i.test(url)
 
-const count = (value: unknown) => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0)
-const text = (value: unknown, max = 500) => (typeof value === 'string' ? value.slice(0, max) : null)
-
-/** A page's status, kept to the expected shape: it comes from the page, which the project controls. */
-function readPageStatus(value: unknown): PageStatus | null {
-  if (!value || typeof value !== 'object') return null
-  const status = value as Record<string, unknown>
-  const agent = status.agent && typeof status.agent === 'object' ? (status.agent as Record<string, unknown>) : null
-  const rom = status.rom && typeof status.rom === 'object' ? (status.rom as Record<string, unknown>) : null
-  const tone = rom?.tone === 'ok' || rom?.tone === 'warning' ? rom.tone : 'quiet'
-  return {
-    initialised: status.initialised === true,
-    errors: count(status.errors),
-    warnings: count(status.warnings),
-    saveError: text(status.saveError),
-    agent: agent ? { tool: text(agent.tool, 100) ?? '', summary: text(agent.summary) ?? '', failed: agent.failed === true } : null,
-    offline: text(status.offline, 100),
-    rom: rom ? { text: text(rom.text, 200) ?? '', detail: text(rom.detail, 2000) ?? '', tone } : null,
-  }
-}
-
 export class Projects {
   private readonly tabs = new Map<string, Tab>()
   private readonly window: BaseWindow
@@ -59,6 +39,8 @@ export class Projects {
   private active: string | null = null
   private missing: string[] = []
   private stopping = false
+  /** The tab strip's height: more than usual with a long message or a status open under it. */
+  private barHeight = TAB_BAR_HEIGHT
 
   constructor(window: BaseWindow, shellView: WebContentsView, paths: Paths, state: DesktopState, buildEnv: Promise<NodeJS.ProcessEnv>) {
     this.window = window
@@ -133,6 +115,18 @@ export class Projects {
   closeDocument(): void {
     const contents = this.active ? this.tabs.get(this.active)?.view?.webContents : undefined
     if (contents && !contents.isDestroyed()) contents.send(CLOSE_DOCUMENT)
+  }
+
+  /** Asks a project's page to build or patch, if its status offers that. */
+  romAction(root: string, action: unknown): void {
+    const tab = this.tabs.get(root)
+    const contents = tab?.view?.webContents
+    if (tab && contents && !contents.isDestroyed() && allowsRomAction(tab.page, action)) contents.send(ROM_ACTION, action)
+  }
+
+  resizeBar(height: number): void {
+    this.barHeight = Math.max(TAB_BAR_HEIGHT, Math.ceil(height))
+    this.layout()
   }
 
   forget(root: string): void {
@@ -376,12 +370,14 @@ export class Projects {
     const shown = this.active ? this.tabs.get(this.active) : undefined
     const hasPage = !!shown?.view
     // Without a page on screen, the shell shows the welcome or status screen.
-    this.shellView.setBounds({ x: 0, y: 0, width, height: this.active && hasPage ? TAB_BAR_HEIGHT : height })
+    // The page keeps at least half the window.
+    const top = Math.max(TAB_BAR_HEIGHT, Math.min(this.barHeight, Math.floor(height / 2)))
+    this.shellView.setBounds({ x: 0, y: 0, width, height: this.active && hasPage ? top : height })
     for (const tab of this.tabs.values()) {
       if (!tab.view) continue
       const visible = tab === shown
       tab.view.setVisible(visible)
-      if (visible) tab.view.setBounds({ x: 0, y: TAB_BAR_HEIGHT, width, height: Math.max(0, height - TAB_BAR_HEIGHT) })
+      if (visible) tab.view.setBounds({ x: 0, y: top, width, height: Math.max(0, height - top) })
     }
   }
 
