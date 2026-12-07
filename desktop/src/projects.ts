@@ -3,7 +3,7 @@ import { existsSync, realpathSync, statSync, watch } from 'node:fs'
 import { BaseWindow, WebContentsView, clipboard, dialog, shell, utilityProcess } from 'electron'
 import type { UtilityProcess, WebContents } from 'electron'
 import type { HostMessage, HostRequest, HostStart } from '../../server/src/host.ts'
-import { CLOSE_DOCUMENT, DISMISS_AGENT, ROM_ACTION, TAB_BAR_HEIGHT } from './protocol.ts'
+import { CLOSE_DOCUMENT, DISMISS_AGENT, FOCUS_TABS, ROM_ACTION, TAB_BAR_HEIGHT } from './protocol.ts'
 import type { BuildMarker, ShellState, TabState } from './protocol.ts'
 import { portCandidates, saveState, withRecent } from './state.ts'
 import type { DesktopState } from './state.ts'
@@ -208,7 +208,21 @@ export class Projects {
     await this.start(tab)
   }
 
-  async close(root: string): Promise<void> {
+  /**
+   * F6. A view keeps its own focused element while another has the keyboard, so going back to the
+   * page returns to where the author was.
+   */
+  switchFocus(): void {
+    const shell = this.shellView.webContents
+    const page = this.active ? this.tabs.get(this.active)?.view?.webContents : undefined
+    if (shell.isFocused()) page?.focus()
+    else {
+      shell.focus()
+      shell.send(FOCUS_TABS)
+    }
+  }
+
+  async close(root: string, keepFocus = false): Promise<void> {
     const tab = this.tabs.get(root)
     if (!tab || tab.closing) return
     if (tab.build === 'running') {
@@ -232,7 +246,7 @@ export class Projects {
       this.active = rest[Math.min(index, rest.length - 1)] ?? null
     }
     this.changed()
-    if (this.active) this.tabs.get(this.active)?.view?.webContents.focus()
+    if (this.active && !keepFocus) this.tabs.get(this.active)?.view?.webContents.focus()
   }
 
   /** Saves everything and stops every server. The tabs are remembered for next time. */

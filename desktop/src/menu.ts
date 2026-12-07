@@ -18,6 +18,8 @@ export interface MenuActions {
   zoomIn: () => void
   zoomOut: () => void
   actualSize: () => void
+  /** Moves the keyboard from the page to the tab bar, or back. */
+  switchFocus: () => void
 }
 
 export function menuTemplate(actions: MenuActions, options: { devTools: boolean; mac: boolean }): Electron.MenuItemConstructorOptions[] {
@@ -50,6 +52,8 @@ export function menuTemplate(actions: MenuActions, options: { devTools: boolean;
         // On macOS, Option+Left moves by a word in a text field, so the keys differ there.
         { label: 'Back', accelerator: options.mac ? 'Cmd+[' : 'Alt+Left', click: actions.back },
         { label: 'Forward', accelerator: options.mac ? 'Cmd+]' : 'Alt+Right', click: actions.forward },
+        // The tab bar and the page are separate views, so Tab cannot cross between them.
+        { label: 'Switch Between Tab Bar and Page', accelerator: 'F6', click: actions.switchFocus },
         { type: 'separator' },
         // Not Electron's zoom roles: they zoom only the view with the focus, and the tab bar is a view of its own.
         { label: 'Zoom In', accelerator: 'CmdOrCtrl+=', click: actions.zoomIn },

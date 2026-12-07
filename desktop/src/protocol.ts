@@ -62,16 +62,21 @@ export interface ShellBridge {
   openFolder: () => void
   open: (root: string) => void
   activate: (root: string) => void
-  close: (root: string) => void
+  /** Closes a project. `keepFocus` leaves the keyboard in the tab bar rather than moving it to a page. */
+  close: (root: string, keepFocus?: boolean) => void
   restart: (root: string) => void
   forget: (root: string) => void
   /** Dismisses the agent's message of the project on screen. */
   dismissAgent: () => void
   /** Builds or patches that project's ROM, as its page's own top bar would. */
   romAction: (root: string, action: RomAction) => void
+  /** Calls the listener when F6 moves the keyboard to the tab bar; returns a function that stops it. */
+  onFocusTabs: (listener: () => void) => () => void
   /** How tall the tab bar and anything open under it are now, so the page can sit below. */
   resize: (height: number) => void
 }
+/** The message the main process sends the shell page for F6. */
+export const FOCUS_TABS = 'focus-tabs'
 /** The tab bar's height in the shell page's pixels; on screen it is this times the zoom. */
 export const TAB_BAR_HEIGHT = 38
 /** The height of the panel that shows a status in full. */
