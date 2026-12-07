@@ -49,7 +49,7 @@ function ProjectTab({ tab, active }: { tab: TabState; active: boolean }) {
           height: '100%', minWidth: 110, maxWidth: 220, flex: '0 1 auto', display: 'flex', alignItems: 'center', gap: 1, pl: 2, pr: 1, cursor: 'default', userSelect: 'none',
           bgcolor: active ? 'background.default' : 'transparent', color: active ? 'text.primary' : 'text.secondary',
           borderRight: 1, borderColor: 'divider', boxShadow: active ? 'inset 0 2px 0 #4c9ffe' : 'none',
-          '&:hover': { color: 'text.primary' }, '&:focus-visible': { outline: '1px solid #4c9ffe', outlineOffset: -1 },
+          '&:hover': { color: 'text.primary' },
         }}
       >
         {marker && <Box aria-label={label} role="img" sx={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, bgcolor: marker.colour }} />}

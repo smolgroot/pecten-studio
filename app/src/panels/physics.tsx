@@ -450,7 +450,7 @@ function Preview({ physics }: { physics: Physics }) {
         }}
         onKeyUp={(event) => keys.current.delete(event.code)}
         onBlur={() => keys.current.clear()}
-        sx={{ display: 'block', width: '100%', aspectRatio: `${SCREEN.width} / ${SCREEN.height}`, border: '1px solid #3a3a3a', '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 1 } }}
+        sx={{ display: 'block', width: '100%', aspectRatio: `${SCREEN.width} / ${SCREEN.height}`, border: '1px solid #3a3a3a' }}
       />
       <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
         {topDown ? 'Click it, then walk with the arrow keys.' : 'Click it, then play: arrow keys to run, Space to jump.'} The demo comes back when you stop.

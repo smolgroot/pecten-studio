@@ -43,6 +43,10 @@ One panel is shown at a time, switched with the tabs along the bottom (Project, 
 
 ![The studio at phone width](/screenshots/mobile.png)
 
+## Working by keyboard
+
+`Tab` and `Shift+Tab` move between controls. A button, row, tab or toggle with the focus has a blue ring, so you can see what the keys will act on. Clicking with the mouse shows no ring. Text fields, number fields and drop-down lists have no ring.
+
 ## Addresses
 
 The open item is kept in the address bar (`#room:entry`, `#entities:sentry-bot`), so a reload or a pasted link comes back to it.

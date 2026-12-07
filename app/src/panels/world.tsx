@@ -215,7 +215,6 @@ export function WorldEditor() {
                         touchAction: 'none',
                         zIndex: drag?.room === p.room ? 1 : 0,
                         opacity: drag?.room === p.room ? 0.85 : 1,
-                        '&:focus-visible': { outline: '2px solid #4c9ffe' },
                       }}
                     >
                       {previews ? (

@@ -7,6 +7,12 @@ export const ui = (n: number): number => Math.round(n * UI_SCALE)
 /** Heights of the bars and rows, and the icon size, at the interface scale. */
 export const BAR = { top: ui(30), tool: ui(28), row: ui(22), touchRow: 40, icon: ui(15), input: ui(22), activity: ui(36) } as const
 
+// What takes a ring from the keyboard. Text fields are left out: a click focuses them visibly too, and
+// they show it on their border. So are the boxes a dialog or menu focuses by itself.
+const FOCUSED = ':is(.Mui-focusVisible, :focus-visible:where(:not(input, textarea, select, [contenteditable], [role=dialog], [role=presentation], [role=menu]), input:is([type=checkbox], [type=radio], [type=color], [type=range], [type=file])))'
+// Controls that fill their bar or scrolling box, where a ring outside would be cut off.
+const INSET = ':is([role=tab], [role=option], [role=listbox], [role^=menuitem], .MuiListItemButton-root, [data-focus-inset])'
+
 /** Neutral greys, small type, tight spacing: the look of an image editor's panels. */
 export const theme = createTheme({
   palette: {
@@ -30,7 +36,18 @@ export const theme = createTheme({
     h6: { fontSize: ui(16) },
   },
   components: {
+    // Without the ripple, MUI draws no focus indicator. `html` outranks the `outline: 0` of its components.
     MuiButtonBase: { defaultProps: { disableRipple: true } },
+    MuiCssBaseline: {
+      styleOverrides: ({ palette }) => ({
+        [`html ${FOCUSED}`]: { outline: `2px solid ${palette.primary.main}`, outlineOffset: 1 },
+        [`html ${INSET}${FOCUSED}`]: { outlineOffset: -2 },
+        // A list that keeps the focus itself also rings its chosen row.
+        'html [role=listbox]:focus-visible [aria-selected=true]': { outline: `2px solid ${palette.primary.main}`, outlineOffset: -2 },
+        // The dock's own 1 px grey line would cover half the ring.
+        'html .dv-tab:focus-visible::after': { outline: 'none !important' },
+      }),
+    },
     MuiIconButton: { defaultProps: { size: 'small' }, styleOverrides: { root: { borderRadius: 6, padding: ui(3) } } },
     MuiSvgIcon: { styleOverrides: { root: { fontSize: ui(15) } } },
     MuiTextField: { defaultProps: { size: 'small', variant: 'outlined' } },
