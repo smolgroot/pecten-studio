@@ -149,8 +149,13 @@ export class Projects {
   }
 
   private tellActivePage(message: string): void {
+    this.activeContents()?.send(message)
+  }
+
+  /** The page of the project on screen, if it has one. */
+  private activeContents(): WebContents | undefined {
     const contents = this.active ? this.tabs.get(this.active)?.view?.webContents : undefined
-    if (contents && !contents.isDestroyed()) contents.send(message)
+    return contents && !contents.isDestroyed() ? contents : undefined
   }
 
   /** Asks a project's page to build or patch, if its status offers that. */
@@ -167,8 +172,7 @@ export class Projects {
 
   /** Back (-1) or forward (1) through the items opened in the active project's page. */
   go(step: 1 | -1): void {
-    const contents = this.active ? this.tabs.get(this.active)?.view?.webContents : undefined
-    if (contents && !contents.isDestroyed()) contents.navigationHistory.goToOffset(step)
+    this.activeContents()?.navigationHistory.goToOffset(step)
   }
 
   forget(root: string): void {

@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { chromium } from 'playwright'
-import type { Browser, Page } from 'playwright'
+import type { Browser, Locator, Page } from 'playwright'
 import { build } from 'vite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { TAB_BAR_HEIGHT } from '../src/protocol.ts'
@@ -31,8 +31,8 @@ describe.skipIf(!existsSync(chromium.executablePath()))('the project tab strip',
   })
 
   /** The shell page as the app shows it above a project, with the main process stood in for. */
-  async function open(width: number, shown: ShellState = state): Promise<Page> {
-    const page = await browser.newPage({ viewport: { width, height: TAB_BAR_HEIGHT } })
+  async function open(width: number, shown: ShellState = state, height = TAB_BAR_HEIGHT): Promise<Page> {
+    const page = await browser.newPage({ viewport: { width, height } })
     await page.route('http://shell.test/**', (route) => {
       const file = path.join(out, new URL(route.request().url()).pathname)
       const type = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png' }[path.extname(file)]
@@ -249,5 +249,99 @@ describe.skipIf(!existsSync(chromium.executablePath()))('the project tab strip',
     expect(await focused(page)).toBe(names[0])
     expect(await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle)).toBe('solid')
     await page.close()
+  })
+
+  const withPage = (change: Partial<typeof page_> | Record<string, unknown>, shown: ShellState = state) => ({ ...shown, tabs: shown.tabs.map((tab) => ({ ...tab, page: { ...page_, ...change } })) }) as ShellState
+  const buildable = { ...page_.rom, action: 'build' as const }
+  const onScreen = async (page: Page, target: Locator) => {
+    const box = (await target.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+    expect(box.y + box.height).toBeLessThanOrEqual(await page.locator('header').evaluate((bar) => bar.getBoundingClientRect().bottom))
+  }
+
+  // 360 CSS px is the smallest window at 200 % zoom.
+  for (const width of [720, 360]) {
+    for (const saveError of [null, 'The disk is full. Free some space, then save again.']) {
+      it(`keeps every tab reachable and Build on screen at ${width} px${saveError ? ' with a save error' : ''}`, async () => {
+        const page = await open(width, withPage({ saveError, rom: buildable }), 300)
+        await settled(page)
+        expect(await inView(page, names[0]!)).toBe(true)
+        expect((await page.getByRole('tablist').boundingBox())!.width).toBeGreaterThanOrEqual(110)
+        await onScreen(page, page.getByRole('button', { name: 'Build dev' }))
+        await onScreen(page, counts(page))
+        if (saveError) {
+          const first = page.getByTestId('first-sentence')
+          await onScreen(page, first)
+          expect(await first.evaluate((text) => text.scrollWidth <= text.clientWidth)).toBe(true)
+        }
+        for (const name of names) {
+          for (let clicks = 0; !(await inView(page, name)) && clicks < names.length; clicks++) {
+            await more(page, 'right').click()
+            await settled(page)
+          }
+          await page.getByRole('tab', { name }).click({ position: { x: 20, y: 15 } })
+          await expect.poll(() => inView(page, name)).toBe(true)
+        }
+        await page.close()
+      })
+    }
+  }
+
+  /** Whether the focus ring of the focused control is cut by a box around it. */
+  const ringClipped = (page: Page) =>
+    page.evaluate(() => {
+      const control = document.activeElement!
+      const style = getComputedStyle(control)
+      if (style.outlineStyle !== 'solid') return 'no ring'
+      const reach = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth)
+      const box = control.getBoundingClientRect()
+      for (let outer = control.parentElement; outer && outer !== document.body; outer = outer.parentElement) {
+        const around = getComputedStyle(outer)
+        if (around.overflowX === 'visible') continue
+        const margin = around.overflowX === 'clip' ? parseFloat(around.overflowClipMargin) || 0 : 0
+        const edge = outer.getBoundingClientRect()
+        if (box.left - reach < edge.left - margin || box.right + reach > edge.right + margin || box.top - reach < edge.top - margin || box.bottom + reach > edge.bottom + margin) return 'clipped'
+      }
+      return 'whole'
+    })
+
+  it('draws the whole focus ring on every control of the status', async () => {
+    const busy = { agent: { tool: 'set_room', summary: 'No such room', failed: true }, offline: 'Reconnecting…', rom: buildable }
+    for (const [width, expected] of [[1600, 4], [660, 2], [580, 2]] as const) {
+      const page = await open(width, withPage(busy, { ...state, tabs: tabs.slice(0, 2) }), 300)
+      await settled(page)
+      await page.getByRole('button', { name: 'Open folder' }).focus()
+      const rings: string[] = []
+      for (;;) {
+        await page.keyboard.press('Tab')
+        // Past the last control, the focus goes round to the project tabs.
+        if (await page.evaluate(() => document.activeElement?.getAttribute('role') === 'tab' || !document.activeElement?.closest('header'))) break
+        rings.push(await ringClipped(page))
+      }
+      expect(rings.length).toBeGreaterThanOrEqual(expected)
+      expect(rings).toEqual(rings.map(() => 'whole'))
+      await page.close()
+    }
+  })
+
+  it('opens the offline status in full from the keyboard', async () => {
+    const page = await open(1600, withPage({ offline: 'Server unreachable' }, { ...state, tabs: tabs.slice(0, 2) }), 300)
+    await page.getByRole('button', { name: 'Server unreachable' }).focus({ timeout: 2000 })
+    await page.keyboard.press('Enter')
+    expect(await page.getByRole('region', { name: 'Server in full' }).textContent()).toContain('Server unreachable')
+    await page.close()
+  })
+
+  it('settles at every width, as the status changes rows', async () => {
+    for (const count of [1, 2, 8]) {
+      const page = await open(900, withPage({ rom: buildable }, { ...state, tabs: tabs.slice(0, count) }), 300)
+      for (let width = 900; width >= 240; width -= 30) {
+        await page.setViewportSize({ width, height: 300 })
+        await settled(page)
+        expect(await inView(page, names[0]!)).toBe(true)
+      }
+      await page.close()
+    }
   })
 })

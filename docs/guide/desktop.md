@@ -63,7 +63,7 @@ When there are more tabs than fit, a button at each end of them says how many ar
 
 Opening a folder that is already open shows its tab. Starting the app again with a folder adds it to the window that is already running. The tabs that were open come back the next time the app starts.
 
-Each project runs on its own: its undo history, build and emulator are separate from the others. A build keeps running while you work in another tab, and a mark on the tab shows its state: a spinner while the project is starting or building, a tick when the last build passed, and a cross when it failed or the project's server stopped. With motion reduced in the system settings, the spinner stays still. The right of the tab row shows the current project's [status](#status-in-the-tab-row). The game in Play pauses while its tab is hidden.
+Each project runs on its own: its undo history, build and emulator are separate from the others. A build keeps running while you work in another tab, and a mark on the tab shows its state: a spinner while the project is starting or building, a tick when the last build passed, and a cross when it failed or the project's server stopped. With motion reduced in the system settings, the spinner stays still. The right of the tab row shows the current project's [status](#status-in-the-tab-row); in a narrow window or at a high zoom it can take a second row. The game in Play pauses while its tab is hidden.
 
 Closing a tab writes any edit not yet saved. Closing a tab that is building asks first, because it stops the build.
 

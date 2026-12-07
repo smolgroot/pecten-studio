@@ -21,6 +21,8 @@
 | `Ctrl+=` | Zoom in |
 | `Ctrl+-` | Zoom out |
 | `Ctrl+0` | Actual size |
+| `Alt+Left` / `Alt+Right` (`Cmd+[` / `Cmd+]` on macOS) | Back / forward through the items opened in the project |
+| `Ctrl+Shift+M` | Dismiss the agent's message |
 
 With the focus on a project tab:
 

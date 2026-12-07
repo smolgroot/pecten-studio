@@ -8,7 +8,15 @@ import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import { keyframes } from '@mui/material/styles'
 import type { ReactNode } from 'react'
-import type { BuildMarker, TabState } from '../../desktop/src/protocol.ts'
+import type { BuildMarker, PageStatus, RomAction, TabState } from '../../desktop/src/protocol.ts'
+
+type Rom = NonNullable<PageStatus['rom']>
+
+/** The text colour for each tone of the ROM's state. */
+export const ROM_COLOURS: Record<Rom['tone'], string> = { ok: 'success.main', warning: 'warning.main', quiet: 'text.secondary' }
+
+/** What the button that brings the ROM up to date says. */
+export const romActionLabel = (action: RomAction, mode: Rom['mode']): string => (action === 'build' ? `Build ${mode}` : 'Patch')
 
 export type TabMarkerProps = Pick<TabState, 'status' | 'error' | 'build'>
 

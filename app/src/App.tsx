@@ -12,7 +12,7 @@ import { ActivityBar, DocumentPanel, ProblemsPanel, ProjectPanel, PropertiesPane
 import { BuildPanel } from './panels/play.tsx'
 import { AgentNotice } from './agentnotice.tsx'
 import { LogPanel } from './panels/log.tsx'
-import { ProblemCounts } from './status.tsx'
+import { ProblemCounts, ROM_COLOURS, romActionLabel } from './status.tsx'
 import { PalettePanel } from './panels/room.tsx'
 import { BAR } from './theme.ts'
 import { api } from './api.ts'
@@ -22,6 +22,7 @@ import { useSidebar } from './sidebar.ts'
 import { useEditor } from './editor.ts'
 import { selectionFromHash, selectionKey, selectionTitle, tabKey, useStudio } from './store.ts'
 import type { Selection } from './store.ts'
+import type { PageBridge, RomAction } from '../../desktop/src/protocol.ts'
 
 export function App() {
   const bundle = useStudio((s) => s.bundle)
@@ -107,10 +108,10 @@ function Centre({ children }: { children: React.ReactNode }) {
 }
 
 /** Set when the page runs as a tab of the desktop app (see desktop/src/page-preload.ts). */
-const desktop = (window as unknown as { pectenPage?: { status: (status: unknown) => void; onCloseDocument?: (listener: () => void) => () => void; onDismissAgent?: (listener: () => void) => () => void; onRomAction?: (listener: (action: 'build' | 'patch') => void) => () => void } }).pectenPage
+const desktop = (window as unknown as { pectenPage?: PageBridge }).pectenPage
 
 /** The ROM's state in a few words, the reasons in full, and what would bring it up to date. */
-export function romLabel(rom: RomStatus): { text: string; detail: string; tone: 'ok' | 'warning' | 'quiet'; action: 'build' | 'patch' | null } {
+export function romLabel(rom: RomStatus): { text: string; detail: string; tone: 'ok' | 'warning' | 'quiet'; action: RomAction | null } {
   const name = rom.mode === 'release' ? 'Release ROM' : 'ROM'
   switch (rom.state) {
     case 'none':
@@ -138,11 +139,11 @@ function RomState({ rom }: { rom: RomStatus }) {
   return (
     // At phone width the project's name needs the room; the Build tab is a tap away.
     <Box role="status" aria-label={label.text} sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center', gap: 1, minWidth: 0 }}>
-      <Typography variant="body2" noWrap title={label.detail} color={label.tone === 'ok' ? 'success.main' : label.tone === 'warning' ? 'warning.main' : 'text.secondary'} sx={{ maxWidth: '32vw' }}>
+      <Typography variant="body2" noWrap title={label.detail} color={ROM_COLOURS[label.tone]} sx={{ maxWidth: '32vw' }}>
         {label.text}
       </Typography>
-      {label.action === 'build' && <Button size="small" variant="outlined" onClick={() => void romAction('build')}>Build {rom.mode}</Button>}
-      {label.action === 'patch' && <Button size="small" variant="outlined" disabled={patching} onClick={() => void romAction('patch')}>Patch</Button>}
+      {label.action === 'build' && <Button size="small" variant="outlined" onClick={() => void romAction('build')}>{romActionLabel('build', rom.mode)}</Button>}
+      {label.action === 'patch' && <Button size="small" variant="outlined" disabled={patching} onClick={() => void romAction('patch')}>{romActionLabel('patch', rom.mode)}</Button>}
     </Box>
   )
 }

@@ -11,6 +11,12 @@ export interface TabState {
   /** What the project page reports for the top bar, once it has loaded. */
   page: PageStatus | null
 }
+/** One thing a coding agent did through the studio. */
+export interface AgentAction {
+  tool: string
+  summary: string
+  failed: boolean
+}
 /** The project page's top bar status, shown on the tab strip's line instead of in the page. */
 export interface PageStatus {
   initialised: boolean
@@ -18,7 +24,7 @@ export interface PageStatus {
   warnings: number
   saveError: string | null
   /** What a coding agent did; sent only while it should be on screen. */
-  agent: { tool: string; summary: string; failed: boolean } | null
+  agent: AgentAction | null
   /** Why the folder on disk is not being followed, when it is not. */
   offline: string | null
   /** Whether the built ROM matches the project: up to date, patched or needs build. */

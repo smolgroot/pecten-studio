@@ -5,6 +5,7 @@ import { GroupLinks } from './groupundo.ts'
 import type { Companion } from './groupundo.ts'
 import { toolName } from './tools.ts'
 import type { AgentMessage, BuildMessage, BuildStatus, Bundle, RomStatus } from './api.ts'
+import type { AgentAction } from '../../desktop/src/protocol.ts'
 
 /** What is open in the document area and described in Properties. */
 export interface Selection {
@@ -106,13 +107,6 @@ let romQuestions = 0
 /** How long an agent's action that succeeded stays on screen. */
 const AGENT_SHOWN_MS = 8000
 let agentTimer: ReturnType<typeof setTimeout> | undefined
-
-/** One thing a coding agent did through the studio. */
-export interface AgentAction {
-  tool: string
-  summary: string
-  failed: boolean
-}
 
 /** Writes every edit now and waits until they are on disk, for when the page is about to go away. */
 export async function flushSaves(): Promise<void> {

@@ -5,18 +5,22 @@ import ButtonBase from '@mui/material/ButtonBase'
 import IconButton from '@mui/material/IconButton'
 import Typography from '@mui/material/Typography'
 import type { SxProps } from '@mui/material/styles'
+import type { AgentAction } from '../../desktop/src/protocol.ts'
+
+/** An agent's action as one line. */
+export const agentText = (agent: AgentAction): string => `Agent · ${agent.tool}: ${agent.summary}`
 
 export function AgentNotice({ agent, onDismiss, onOpen, sx }: {
-  agent: { tool: string; summary: string; failed: boolean }
+  agent: AgentAction
   onDismiss: () => void
   /** Where the text is cut to fit, pressing it shows it in full. */
   onOpen?: (full: string, opener: HTMLElement) => void
   sx?: SxProps
 }) {
-  const full = `Agent · ${agent.tool}: ${agent.summary}`
+  const full = agentText(agent)
   const text = (
     <Typography variant="body2" color={agent.failed ? 'warning.main' : 'primary.main'} noWrap title={agent.summary}>
-      Agent · {agent.tool}: {agent.summary}
+      {full}
     </Typography>
   )
   return (
