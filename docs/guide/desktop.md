@@ -69,6 +69,18 @@ At the right of the tab row, the app shows what the top bar shows in the browser
 
 These messages are cut to fit. Click one, or focus it and press Enter, to read it in full in a panel under the tab row. The panel stays until you close it with its **x** or Escape. A **Not saved** message always shows at least its first sentence, taking room from the other items.
 
+## Zoom
+
+To make the text and controls larger or smaller, use the **View** menu:
+
+| Action | How |
+| --- | --- |
+| Larger | **View > Zoom In** or Ctrl+= |
+| Smaller | **View > Zoom Out** or Ctrl+- |
+| Back to 100 % | **View > Actual Size** or Ctrl+0 |
+
+The zoom goes from 50 % to 300 %. It applies to the tab bar and to every project, including ones you open later, and it is kept for the next start.
+
 ## Building a game
 
 A folder needs a Rust game crate before it can build. If it has none, the **Build** panel offers **Set up game crate**. This adds:

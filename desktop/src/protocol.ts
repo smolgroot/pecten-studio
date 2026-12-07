@@ -72,6 +72,7 @@ export interface ShellBridge {
   /** How tall the tab bar and anything open under it are now, so the page can sit below. */
   resize: (height: number) => void
 }
+/** The tab bar's height in the shell page's pixels; on screen it is this times the zoom. */
 export const TAB_BAR_HEIGHT = 38
 /** The height of the panel that shows a status in full. */
 export const DETAIL_HEIGHT = 160

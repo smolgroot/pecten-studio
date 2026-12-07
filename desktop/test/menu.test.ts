@@ -16,6 +16,9 @@ function actions(): MenuActions {
     copyEndpoint: vi.fn(),
     reloadPages: vi.fn(),
     dismissAgent: vi.fn(),
+    zoomIn: vi.fn(),
+    zoomOut: vi.fn(),
+    actualSize: vi.fn(),
   }
 }
 
@@ -32,7 +35,7 @@ describe('the View menu', () => {
   // The keyboard is in the project's page, which cannot tab into the tab bar's button.
   it('dismisses the agent message from the keyboard', () => {
     const acts = actions()
-    const view = menuTemplate(acts, { devTools: false }).find((item) => item.label === 'View')
+    const view = menuTemplate(acts, { devTools: false, mac: false }).find((item) => item.label === 'View')
     const item = (view?.submenu as Item[]).find((entry) => entry.label === 'Dismiss Agent Message')!
     expect(item.accelerator).toBe('CmdOrCtrl+Shift+M')
     click(item)
@@ -87,5 +90,20 @@ describe('back and forward', () => {
     expect(acts.forward).not.toHaveBeenCalled()
     click(forward)
     expect(acts.forward).toHaveBeenCalledOnce()
+  })
+})
+
+describe('the View menu', () => {
+  it.each([
+    ['Zoom In', 'CmdOrCtrl+=', 'zoomIn'],
+    ['Zoom Out', 'CmdOrCtrl+-', 'zoomOut'],
+    ['Actual Size', 'CmdOrCtrl+0', 'actualSize'],
+  ] as const)('has %s on %s', (label, accelerator, action) => {
+    const acts = actions()
+    const view = menuTemplate(acts, { devTools: false, mac: false }).find((item) => item.label === 'View')
+    const item = (view?.submenu as Item[]).find((entry) => entry.label === label)
+    expect(item?.accelerator).toBe(accelerator)
+    click(item!)
+    expect(acts[action]).toHaveBeenCalledOnce()
   })
 })

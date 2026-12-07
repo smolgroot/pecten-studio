@@ -9,6 +9,7 @@ import { portCandidates, saveState, withRecent } from './state.ts'
 import type { DesktopState } from './state.ts'
 import { allowsRomAction, readPageStatus } from './status.ts'
 import { colours } from '../../app/src/colours.ts'
+import { stepZoom } from './zoom.ts'
 
 export interface Paths {
   host: string
@@ -50,6 +51,31 @@ export class Projects {
     this.state = state
     this.buildEnv = buildEnv
     window.on('resize', () => this.layout())
+    this.followZoom(shellView.webContents)
+  }
+
+  zoomIn(): void {
+    this.setZoom(stepZoom(this.state.zoom, 1))
+  }
+
+  zoomOut(): void {
+    this.setZoom(stepZoom(this.state.zoom, -1))
+  }
+
+  actualSize(): void {
+    this.setZoom(1)
+  }
+
+  private setZoom(zoom: number): void {
+    this.state.zoom = zoom
+    for (const view of [this.shellView, ...[...this.tabs.values()].map((tab) => tab.view)]) view?.webContents.setZoomFactor(zoom)
+    // Lays out the bar at its new height and saves the zoom.
+    this.changed()
+  }
+
+  /** Gives a page the zoom each time it loads: a load can reset it. */
+  private followZoom(contents: WebContents): void {
+    contents.on('dom-ready', () => contents.setZoomFactor(this.state.zoom))
   }
 
   /** Reopens what was open when the app last closed. */
@@ -345,6 +371,7 @@ export class Projects {
     view.setBackgroundColor(colours.page)
     tab.view = view
     this.guard(view.webContents, url, tab)
+    this.followZoom(view.webContents)
     this.window.contentView.addChildView(view)
     void view.webContents.loadURL(url)
     this.changed()
@@ -385,9 +412,11 @@ export class Projects {
     const [width, height] = this.window.getContentSize() as [number, number]
     const shown = this.active ? this.tabs.get(this.active) : undefined
     const hasPage = !!shown?.view
+    // The bar is drawn zoomed. Rounded up, so its bottom line is never cut off.
+    const bar = Math.ceil(TAB_BAR_HEIGHT * this.state.zoom)
     // Without a page on screen, the shell shows the welcome or status screen.
-    // The page keeps at least half the window.
-    const top = Math.max(TAB_BAR_HEIGHT, Math.min(this.barHeight, Math.floor(height / 2)))
+    // The page keeps at least half the window. The bar's own height is in its zoomed pixels.
+    const top = Math.max(bar, Math.min(Math.ceil(this.barHeight * this.state.zoom), Math.floor(height / 2)))
     this.shellView.setBounds({ x: 0, y: 0, width, height: this.active && hasPage ? top : height })
     for (const tab of this.tabs.values()) {
       if (!tab.view) continue

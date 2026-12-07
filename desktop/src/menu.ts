@@ -15,6 +15,9 @@ export interface MenuActions {
   reloadPages: () => void
   /** Dismisses the agent's message of the project on screen. */
   dismissAgent: () => void
+  zoomIn: () => void
+  zoomOut: () => void
+  actualSize: () => void
 }
 
 export function menuTemplate(actions: MenuActions, options: { devTools: boolean; mac: boolean }): Electron.MenuItemConstructorOptions[] {
@@ -47,6 +50,11 @@ export function menuTemplate(actions: MenuActions, options: { devTools: boolean;
         // On macOS, Option+Left moves by a word in a text field, so the keys differ there.
         { label: 'Back', accelerator: options.mac ? 'Cmd+[' : 'Alt+Left', click: actions.back },
         { label: 'Forward', accelerator: options.mac ? 'Cmd+]' : 'Alt+Right', click: actions.forward },
+        { type: 'separator' },
+        // Not Electron's zoom roles: they zoom only the view with the focus, and the tab bar is a view of its own.
+        { label: 'Zoom In', accelerator: 'CmdOrCtrl+=', click: actions.zoomIn },
+        { label: 'Zoom Out', accelerator: 'CmdOrCtrl+-', click: actions.zoomOut },
+        { label: 'Actual Size', accelerator: 'CmdOrCtrl+0', click: actions.actualSize },
         { type: 'separator' },
         { label: 'Reload Projects', click: actions.reloadPages },
         { label: 'Dismiss Agent Message', accelerator: 'CmdOrCtrl+Shift+M', click: actions.dismissAgent },

@@ -17,6 +17,9 @@
 | `Ctrl+Shift+W` | Close the current project |
 | `Ctrl+Tab` | Next project |
 | `Ctrl+Shift+Tab` | Previous project |
+| `Ctrl+=` | Zoom in |
+| `Ctrl+-` | Zoom out |
+| `Ctrl+0` | Actual size |
 
 ## Map editor
 

@@ -60,6 +60,9 @@ function buildMenu(projects: Projects): void {
       copyEndpoint: () => projects.copyEndpoint(),
       reloadPages: () => projects.reloadPages(),
       dismissAgent: () => projects.dismissAgent(),
+      zoomIn: () => projects.zoomIn(),
+      zoomOut: () => projects.zoomOut(),
+      actualSize: () => projects.actualSize(),
     },
     { devTools: !app.isPackaged, mac: process.platform === 'darwin' },
   )
