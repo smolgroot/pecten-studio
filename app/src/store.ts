@@ -20,7 +20,10 @@ export const selectionKey = (s: Selection): string => `${s.kind}:${s.id ?? ''}`
 export const tabKey = (s: Selection): string => (s.kind === 'entities' ? 'entities:' : selectionKey(s))
 
 const KINDS: ReadonlyArray<Selection['kind']> = ['world', 'project', 'physics', 'entities', 'audio', 'play', 'tools', 'room', 'tileset', 'sprite', 'asset']
-/** The open item lives in the URL's hash (`#room:entry`), so a reload or a shared link comes back to it. */
+/**
+ * The open item lives in the URL's hash (`#room:entry`), so a reload or a shared link comes
+ * back to it, and back and forward move between the items opened.
+ */
 export function selectionFromHash(): Selection {
   const [kind, ...rest] = decodeURIComponent(location.hash.slice(1)).split(':')
   const id = rest.join(':')
@@ -133,7 +136,12 @@ interface StudioState {
   notice: string | null
   load: () => Promise<void>
   init: (name: string) => Promise<void>
-  select: (selection: Selection) => void
+  /**
+   * Opens an item and adds it to the browser's history, so back returns to what was open.
+   * `replace` takes the current entry's place instead: for moving along a list with the
+   * keys, or leaving an item that is gone.
+   */
+  select: (selection: Selection, options?: { replace?: boolean }) => void
   /**
    * A spot the author asked to play from (the map editor's "Play from here"); `n` counts
    * requests so asking for the same spot again starts the game again. Null once the Play
@@ -297,10 +305,13 @@ export const useStudio = create<StudioState>((set, get) => {
         set({ error: (error as Error).message })
       }
     },
-    select: (selection) => {
+    select: (selection, options) => {
       if (selectionKey(selection) === selectionKey(get().selection)) return
       set({ selection, notice: null })
-      history.replaceState(null, '', `#${selection.kind}${selection.id ? `:${encodeURIComponent(selection.id)}` : ''}`)
+      // After back, forward or a typed address, the address already names the item: writing
+      // it again would add a step and lose the way forward.
+      if (selectionKey(selectionFromHash()) === selectionKey(selection)) return
+      history[options?.replace ? 'replaceState' : 'pushState'](null, '', `#${selection.kind}${selection.id ? `:${encodeURIComponent(selection.id)}` : ''}`)
     },
     watch: () =>
       watchFiles(
@@ -380,7 +391,7 @@ export const useStudio = create<StudioState>((set, get) => {
       }
       writes++
       set((state) => ({ bundle: state.bundle && { ...state.bundle, docs: withDoc(state.bundle.docs, kind, id, undefined) } }))
-      if (selection.kind === kind && selection.id === id) get().select({ kind: 'world' })
+      if (selection.kind === kind && selection.id === id) get().select({ kind: 'world' }, { replace: true })
       await get().load()
     },
     upload: async (file, folder) => {

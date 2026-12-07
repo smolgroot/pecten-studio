@@ -86,7 +86,7 @@ export function EntitiesPage({ selection }: { selection: Selection }) {
   const types = project.entityTypes
   const shown = pickType(types, selection.id)
   const counts = placedCounts(rooms ?? {})
-  const open = (type: EntityType | undefined) => select(type ? { kind: 'entities', id: type.id } : { kind: 'entities' })
+  const open = (type: EntityType | undefined, options?: { replace?: boolean }) => select(type ? { kind: 'entities', id: type.id } : { kind: 'entities' }, options)
   const update = (next: Project) => commit('project', undefined, next)
   const add = () => {
     const { project: next, type } = withNewType(project)
@@ -99,7 +99,8 @@ export function EntitiesPage({ selection }: { selection: Selection }) {
     const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: types.length - 1 }[event.key]
     if (to === undefined || !types.length) return
     event.preventDefault()
-    open(types[Math.max(0, Math.min(types.length - 1, to))])
+    // Moving along the list is one visit to the page, not a step per key.
+    open(types[Math.max(0, Math.min(types.length - 1, to))], { replace: true })
   }
 
   return (
@@ -159,7 +160,7 @@ export function EntitiesPage({ selection }: { selection: Selection }) {
               index={types.indexOf(shown)}
               project={project}
               focusName={added === shown.id}
-              onDeleted={(index) => open(typeAfterDelete(types, index))}
+              onDeleted={(index) => open(typeAfterDelete(types, index), { replace: true })}
             />
           ) : (
             <Box sx={{ p: { xs: 3, md: 5 }, maxWidth: 640 }}>

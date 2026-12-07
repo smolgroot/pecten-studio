@@ -59,7 +59,7 @@ export function App() {
     }
   }, [])
 
-  // A link pasted into the address bar, or edited there, opens its item.
+  // Back, forward, and a link pasted into the address bar or edited there open their item.
   useEffect(() => {
     const onHash = () => useStudio.getState().select(selectionFromHash())
     window.addEventListener('hashchange', onHash)
@@ -285,7 +285,7 @@ function DockLayout() {
     const existing = api.getPanel(id)
     if (existing) {
       // The Entities tab stays one tab and follows the type selected.
-      if (selectionKey(existing.params as Selection) !== selectionKey(selection)) existing.api.updateParameters(selection)
+      if (selectionKey(existing.params as Selection) !== selectionKey(selection)) existing.api.updateParameters({ kind: selection.kind, id: selection.id })
       if (!existing.api.isActive) existing.api.setActive()
       return
     }

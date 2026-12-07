@@ -52,6 +52,7 @@ The AppImage and `.deb` are written to `desktop/release/`.
 | Open a folder | **File > Open Folder** or Ctrl+O, the **+** in the tab bar, or a folder on the command line |
 | Switch project | Click its tab, or Ctrl+Tab and Ctrl+Shift+Tab |
 | Close a document | Its **x** in the page, or **File > Close Document** (Ctrl+W) |
+| Go back and forward between the items you opened | **View > Back** and **Forward**: Alt+Left and Alt+Right, or Cmd+[ and Cmd+] on macOS |
 | Close a project | Its **x**, a middle click on the tab, or **File > Close Project** (Ctrl+Shift+W) |
 
 Ctrl+W closes the document tab in front (a room, a sprite, a tileset), as in a code editor; with no document tab open it does nothing. Closing the whole project takes Ctrl+Shift+W.
