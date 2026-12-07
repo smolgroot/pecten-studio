@@ -35,7 +35,7 @@ When the folder has no `Cargo.toml`, the panel offers **Set up game crate**. It 
 
 The panel also names anything missing from the Rust tools (`rustup`, the pinned nightly, `rust-src`, `agb-gbafix`) with the command that installs it. **Check again** looks once more after you have installed it.
 
-In the [desktop app](./desktop), builds carry on while you work in another project, and a dot on the project's tab shows how the last one went.
+In the [desktop app](./desktop), builds carry on while you work in another project, and a mark on the project's tab shows how the last one went: a tick or a cross.
 
 ## ROM state in the top bar
 

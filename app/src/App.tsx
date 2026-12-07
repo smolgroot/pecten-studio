@@ -1,5 +1,3 @@
-import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlineOutlined'
-import WarningAmberIcon from '@mui/icons-material/WarningAmber'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Tab from '@mui/material/Tab'
@@ -13,6 +11,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ActivityBar, DocumentPanel, ProblemsPanel, ProjectPanel, PropertiesPanel } from './panels/panels.tsx'
 import { BuildPanel } from './panels/play.tsx'
 import { LogPanel } from './panels/log.tsx'
+import { ProblemCounts } from './status.tsx'
 import { PalettePanel } from './panels/room.tsx'
 import { BAR } from './theme.ts'
 import { api } from './api.ts'
@@ -208,12 +207,7 @@ function TopBar() {
           </Typography>
         )}
         {bundle?.initialised && rom && <RomState rom={rom} />}
-        {bundle?.initialised && (
-          <>
-            <Count icon={<ErrorOutlineIcon />} count={errors} colour="error.main" label="errors" />
-            <Count icon={<WarningAmberIcon />} count={warnings} colour="warning.main" label="warnings" />
-          </>
-        )}
+        {bundle?.initialised && <ProblemCounts errors={errors} warnings={warnings} />}
         {/* Shown only when something is wrong: the folder on disk is not being followed. */}
         {offline && (
           <Typography variant="body2" color="warning.main" role="status">
@@ -221,15 +215,6 @@ function TopBar() {
           </Typography>
         )}
       </Box>
-    </Box>
-  )
-}
-
-function Count({ icon, count, colour, label }: { icon: React.ReactNode; count: number; colour: string; label: string }) {
-  return (
-    <Box aria-label={`${count} ${label}`} sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: count ? colour : 'text.secondary' }}>
-      {icon}
-      <Typography variant="body2" color="inherit">{count}</Typography>
     </Box>
   )
 }

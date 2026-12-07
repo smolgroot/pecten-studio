@@ -1,9 +1,7 @@
 // The tab strip, and the screens shown when no project page is: welcome, starting, failed.
 import AddIcon from '@mui/icons-material/Add'
 import CloseIcon from '@mui/icons-material/Close'
-import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlineOutlined'
 import FolderOpenIcon from '@mui/icons-material/FolderOpenOutlined'
-import WarningAmberIcon from '@mui/icons-material/WarningAmber'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import CssBaseline from '@mui/material/CssBaseline'
@@ -14,25 +12,17 @@ import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import { ThemeProvider } from '@mui/material/styles'
 import { StrictMode, useEffect, useState } from 'react'
-import type { ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import logo from '../../app/public/logo.png'
+import { ProblemCounts, TabMarker } from '../../app/src/status.tsx'
 import { theme } from '../../app/src/theme.ts'
 import { TAB_BAR_HEIGHT } from '../src/protocol.ts'
-import type { BuildMarker, PageStatus, ShellBridge, ShellState, TabState } from '../src/protocol.ts'
+import type { PageStatus, ShellBridge, ShellState, TabState } from '../src/protocol.ts'
 import { colours } from '../../app/src/colours.ts'
 
 const pecten = (window as unknown as { pecten: ShellBridge }).pecten
 
-const MARKERS: Record<Exclude<BuildMarker, 'idle'>, { colour: string; label: string }> = {
-  running: { colour: 'primary.main', label: 'Building' },
-  ok: { colour: 'success.main', label: 'Last build succeeded' },
-  failed: { colour: 'error.main', label: 'Last build failed' },
-}
-
 function ProjectTab({ tab, active }: { tab: TabState; active: boolean }) {
-  const marker = tab.status === 'failed' || tab.status === 'stopped' ? MARKERS.failed : tab.build === 'idle' ? null : MARKERS[tab.build]
-  const label = tab.status === 'ready' ? marker?.label : (tab.error ?? 'Starting')
   return (
     <Tooltip title={tab.root} enterDelay={700}>
       <Box
@@ -53,7 +43,7 @@ function ProjectTab({ tab, active }: { tab: TabState; active: boolean }) {
           '&:hover': { color: 'text.primary' },
         }}
       >
-        {marker && <Box aria-label={label} role="img" sx={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, bgcolor: marker.colour }} />}
+        <TabMarker status={tab.status} error={tab.error} build={tab.build} />
         <Typography noWrap color="inherit" sx={{ flex: 1, minWidth: 0 }}>{tab.name}</Typography>
         <IconButton
           aria-label={`Close ${tab.name}`}
@@ -66,15 +56,6 @@ function ProjectTab({ tab, active }: { tab: TabState; active: boolean }) {
         </IconButton>
       </Box>
     </Tooltip>
-  )
-}
-
-function Count({ icon, count, colour, label }: { icon: ReactNode; count: number; colour: string; label: string }) {
-  return (
-    <Box aria-label={`${count} ${label}`} sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: count ? colour : 'text.secondary' }}>
-      {icon}
-      <Typography variant="body2" color="inherit">{count}</Typography>
-    </Box>
   )
 }
 
@@ -99,10 +80,7 @@ function PageStatusBar({ page }: { page: PageStatus }) {
         </Typography>
       )}
       {page.initialised && (
-        <>
-          <Count icon={<ErrorOutlineIcon />} count={page.errors} colour="error.main" label="errors" />
-          <Count icon={<WarningAmberIcon />} count={page.warnings} colour="warning.main" label="warnings" />
-        </>
+        <ProblemCounts errors={page.errors} warnings={page.warnings} />
       )}
       {page.offline && <Typography variant="body2" color="warning.main" role="status" noWrap sx={{ flexShrink: 0 }}>{page.offline}</Typography>}
     </Box>
