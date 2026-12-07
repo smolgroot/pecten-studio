@@ -93,7 +93,7 @@ The toolbar along the top holds:
 | Sound | Turn sound on. Browsers require a click first. |
 | Entity list | Show the list of the player and the live entities beside the game, let you pick one on the game screen, and change its numbers while the game runs. On by default. See [Entities](#entities). |
 | Zoom | **Fit** scales the screen to the panel. The magnifiers, or the `-` and `+` keys, draw it at 1× to 6×, whole game pixels to a screen pixel, so the picture stays sharp; the panel scrolls if it does not fit. Click the number to go back to **Fit**. Kept in this browser, with or without the handheld. |
-| **Video memory** (chip) | Show the game's tiles, palettes, background maps and sprites under the screen. See [Video memory](#video-memory). |
+| **Video memory** (chip) | Show the game's tiles, palettes, background maps and sprites below the entity list. See [Video memory](#video-memory). |
 | Side panel | Put the entity list and video memory in a column beside the game, with its own scroll bar, so you can watch them while you play. Drag the column's edge to make it wider. Off, they sit under the game. On by default, and kept in this browser. |
 | Handheld | Draw a folding handheld around the screen. See [Handheld](#handheld). |
 | Options (cog) | **Restart on rebuild**: restart by itself when the ROM is rebuilt. **Patch on change**: while the game runs, put each saved change to the level data into the ROM without a build (on by default). **Live apply**: put a patched change into the running game instead of restarting it (on by default, see [Live apply](#live-apply)). Also the handheld's colour, and whether the keys are shown under the screen. |
@@ -273,11 +273,11 @@ The studio draws the overlays into each picture the emulator makes. The GBA scre
 
 **Collision** shows the cells in the running ROM's level data, which are the ones the physics reads. A change you made shows once it is in the game, by a [patch](#patch-on-change) or a build. The [map editor's](./rooms) own collision overlay shows the project as it is now. **Collision** and **Rooms** need the ROM's level data section; a ROM whose game never reads its level data (see [How the studio knows](#how-the-studio-knows)) has none, so it shows only the player's box and the camera.
 
-Overlays work on dev ROMs only, as the [Entities](#entities) list does, because they read the game's memory through the [debug map](../reference/debug-map). On a release ROM the panel says "This ROM has no debug map, as release builds do not: play the dev ROM to see its entities." under the check boxes when the **Entities** list is hidden; with the list shown, the list says it.
+Overlays work on dev ROMs only, as the [Entities](#entities) list does, because they read the game's memory through the [debug map](../reference/debug-map). On a release ROM the panel says "This ROM has no debug map, as release builds do not: play the dev ROM to see its entities." under the toolbar when the **Entities** list is hidden; with the list shown, the list says it.
 
 ### Video memory
 
-The **Video memory** button (a chip) in the toolbar opens four views under the game screen, as tabs: **Tiles**, **Palettes**, **Backgrounds** and **Sprites**. They show what the GBA holds in video memory on the frame you see. They update ten times a second while the game runs, and on every step and every move of the slider while it is [paused](#pause-step-and-rewind).
+The **Video memory** button (a chip) in the toolbar opens four views beside the game, or under it with the side panel off, as tabs: **Tiles**, **Palettes**, **Backgrounds** and **Sprites**. They show what the GBA holds in video memory on the frame you see. They update ten times a second while the game runs, and on every step and every move of the slider while it is [paused](#pause-step-and-rewind).
 
 ![The Tiles view: background tiles in video memory, 32 a row, with the maps shown as dotted tiles](/screenshots/play-video-tiles.png)
 
