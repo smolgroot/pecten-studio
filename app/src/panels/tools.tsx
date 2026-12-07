@@ -28,6 +28,7 @@ import { PixelArtConverter, PixelArtPreview } from './pixelart.tsx'
 import { RoomGenerator, RoomPreview } from './roomgen.tsx'
 import { PixelCanvas, Range, Section, canvasPng, checkerboard, downloadBlob, rgbaCanvas } from './toolkit.tsx'
 import { Divider, GridOverlay, Message, ToolButton, Viewport } from './views.tsx'
+import { colours } from '../colours.ts'
 
 export function ToolView({ id }: { id?: string }) {
   if (!id) return <ToolsGallery />
@@ -51,7 +52,7 @@ function ToolsGallery() {
       </Typography>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 3 }}>
         {TOOLS.map((tool) => (
-          <Card key={tool.id} variant="outlined" sx={{ bgcolor: 'background.paper', borderColor: '#3a3a3a', '&:hover': { borderColor: 'primary.main' } }}>
+          <Card key={tool.id} variant="outlined" sx={{ bgcolor: 'background.paper', borderColor: 'edge', '&:hover': { borderColor: 'primary.main' } }}>
             <CardActionArea onClick={() => select({ kind: 'tools', id: tool.id })} sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'stretch' }}>
               <ToolPreview id={tool.id} />
               <CardContent sx={{ flex: 1, p: 3 }}>
@@ -64,7 +65,7 @@ function ToolsGallery() {
             </CardActionArea>
           </Card>
         ))}
-        <Box sx={{ border: '1px dashed #3a3a3a', borderRadius: 1.5, display: 'grid', placeItems: 'center', minHeight: 160, p: 3 }}>
+        <Box sx={{ border: '1px dashed', borderColor: 'divider', borderRadius: 1.5, display: 'grid', placeItems: 'center', minHeight: 160, p: 3 }}>
           <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center" }}>More tools to come.</Typography>
         </Box>
       </Box>
@@ -280,7 +281,7 @@ function Controls({ options, set, setOptions, palette }: {
                 type="button"
                 onClick={() => setOptions(presetOptions(preset, T, options.seed))}
                 aria-pressed={active}
-                sx={{ font: 'inherit', color: 'text.primary', cursor: 'pointer', p: 0, overflow: 'hidden', textAlign: 'left', bgcolor: '#191919', border: '1px solid', borderColor: active ? 'primary.main' : '#3a3a3a', borderRadius: 1, '&:hover': { borderColor: 'primary.main' } }}
+                sx={{ font: 'inherit', color: 'text.primary', cursor: 'pointer', p: 0, overflow: 'hidden', textAlign: 'left', bgcolor: 'background.field', border: '1px solid', borderColor: active ? 'primary.main' : 'edge', borderRadius: 1, '&:hover': { borderColor: 'primary.main' } }}
               >
                 <Box sx={{ height: 6, bgcolor: c.surface }} />
                 <Box sx={{ height: 14, background: `linear-gradient(${c.body}, ${c.bodyDark})` }} />
@@ -305,7 +306,7 @@ function Controls({ options, set, setOptions, palette }: {
         <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5, px: 2, py: 1.5 }}>
           {COLOUR_FIELDS.map(([key, label]) => (
             <Box key={key} component="label" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
-              <input type="color" aria-label={label} value={options.colours[key]} onChange={(event) => set({ colours: { ...options.colours, [key]: event.target.value } })} style={{ width: ui(22), height: ui(22), padding: 0, border: '1px solid #3a3a3a', background: 'none', flexShrink: 0 }} />
+              <input type="color" aria-label={label} value={options.colours[key]} onChange={(event) => set({ colours: { ...options.colours, [key]: event.target.value } })} style={{ width: ui(22), height: ui(22), padding: 0, border: `1px solid ${colours.edge}`, background: 'none', flexShrink: 0 }} />
               <Typography variant="body2" noWrap>{label}</Typography>
             </Box>
           ))}

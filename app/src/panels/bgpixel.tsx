@@ -25,6 +25,7 @@ import { DropZone, PictureSection, usePicture } from './picture.tsx'
 import type { Source } from './picture.tsx'
 import { PixelCanvas, Range, Section, canvasPng, downloadBlob, rgbaCanvas } from './toolkit.tsx'
 import { GridOverlay, ToolButton, Viewport } from './views.tsx'
+import { colours } from '../colours.ts'
 
 // ---------------------------------------------------------------------------------------
 // Options
@@ -296,7 +297,7 @@ function SizeSection({ options, set }: { options: BgPixelOptions; set: Setter })
         {options.framing === 'fill' && <Field label=""><Typography variant="body2" color="text.secondary">Drag the picture to move the crop.</Typography></Field>}
         {options.framing === 'fit' && (
           <Field label="Bars">
-            <input type="color" aria-label="Colour of the bars" value={options.fill} onChange={(event) => set({ fill: event.target.value })} style={{ width: ui(22), height: ui(22), padding: 0, border: '1px solid #3a3a3a', background: 'none', flexShrink: 0 }} />
+            <input type="color" aria-label="Colour of the bars" value={options.fill} onChange={(event) => set({ fill: event.target.value })} style={{ width: ui(22), height: ui(22), padding: 0, border: `1px solid ${colours.edge}`, background: 'none', flexShrink: 0 }} />
           </Field>
         )}
         <Field label="Pixel size">

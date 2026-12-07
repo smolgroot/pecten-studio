@@ -34,7 +34,7 @@ export function LogPanel() {
 
   return (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, px: 2, py: 0.75, flexWrap: 'wrap', borderBottom: '1px solid #111' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, px: 2, py: 0.75, flexWrap: 'wrap', borderBottom: 1, borderColor: 'divider' }}>
         <TextField size="small" placeholder="Filter" value={text} onChange={(event) => setText(event.target.value)} slotProps={{ htmlInput: { 'aria-label': 'Filter the log' } }} sx={{ width: 220 }} />
         <ToggleButtonGroup size="small" exclusive value={show} aria-label="Lines shown" onChange={(_, value: Show | null) => value && setShow(value)}>
           <ToggleButton value="all" sx={{ py: 0.25, px: 1 }}>All</ToggleButton>
@@ -50,7 +50,7 @@ export function LogPanel() {
         role="log"
         aria-label="Game log"
         onScroll={onScroll}
-        sx={{ flex: 1, minHeight: 0, overflow: 'auto', px: 2, py: 1, fontFamily: 'ui-monospace, Menlo, Consolas, monospace', fontSize: ui(11), whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', bgcolor: '#161616' }}
+        sx={{ flex: 1, minHeight: 0, overflow: 'auto', px: 2, py: 1, fontFamily: 'ui-monospace, Menlo, Consolas, monospace', fontSize: ui(11), whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', bgcolor: 'background.sunken' }}
       >
         {shown.map((line) => <Line key={line.id} frame={line.frame} level={line.level} text={line.text} />)}
         {!lines.length && (

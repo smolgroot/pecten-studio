@@ -279,7 +279,7 @@ function StyleButton({ style, options, onClick }: { style: (typeof ROOMGEN_STYLE
       onClick={onClick}
       aria-pressed={active}
       title={style.description}
-      sx={{ font: 'inherit', color: 'text.primary', cursor: 'pointer', p: 0, overflow: 'hidden', textAlign: 'left', bgcolor: '#191919', border: '1px solid', borderColor: active ? 'primary.main' : '#3a3a3a', borderRadius: 1, '&:hover': { borderColor: 'primary.main' } }}
+      sx={{ font: 'inherit', color: 'text.primary', cursor: 'pointer', p: 0, overflow: 'hidden', textAlign: 'left', bgcolor: 'background.field', border: '1px solid', borderColor: active ? 'primary.main' : 'edge', borderRadius: 1, '&:hover': { borderColor: 'primary.main' } }}
     >
       <Box sx={{ height: 40, bgcolor: SKY, display: 'flex', justifyContent: 'center' }}>
         <PixelCanvas draw={draw} style={{ height: '100%', width: 'auto' }} />

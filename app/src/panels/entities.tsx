@@ -21,6 +21,8 @@ import { TypeBehaviours, behaviourNames } from './behaviours.tsx'
 import { UndoButtons } from './common.tsx'
 import { TypeProperties } from './properties.tsx'
 import { Message, useImage } from './views.tsx'
+import { alpha } from '@mui/material/styles'
+import { colours } from '../colours.ts'
 
 /** A type in a line: its behaviours, and how many properties of its own it has. */
 export function typeSummary(type: EntityType): string {
@@ -28,7 +30,7 @@ export function typeSummary(type: EntityType): string {
   return `${behaviourNames(type)}${n ? ` · ${n} ${n === 1 ? 'property' : 'properties'}` : ''}`
 }
 
-const LINE = '1px solid #111'
+const LINE = `1px solid ${colours.divider}`
 /** Below this width of the page the list goes above the type instead of beside it. */
 const NARROW = '@container (max-width: 640px)'
 
@@ -43,7 +45,7 @@ export function TypePicture({ type, sprite, size }: { type: EntityType; sprite: 
   const frame = sprite && sheet && sheet !== 'error' ? sprite.frame : null
   const scale = frame ? Math.max(1, Math.floor(size / Math.max(frame.width, frame.height))) : 1
   return (
-    <Box aria-hidden sx={{ width: size, height: size, flexShrink: 0, display: 'grid', placeItems: 'center', bgcolor: '#191919', border: '1px solid #2a2a2a', borderRadius: '3px', overflow: 'hidden' }}>
+    <Box aria-hidden sx={{ width: size, height: size, flexShrink: 0, display: 'grid', placeItems: 'center', bgcolor: 'background.field', border: 1, borderColor: 'divider', borderRadius: '3px', overflow: 'hidden' }}>
       {frame && sheet && sheet !== 'error' ? (
         <Box
           className="pixelated"
@@ -136,8 +138,8 @@ export function EntitiesPage({ selection }: { selection: Selection }) {
                   sx={{
                     display: 'flex', alignItems: 'center', gap: 1.5, px: 1.5, py: 1, cursor: 'pointer',
                     borderLeft: '3px solid', borderLeftColor: selected ? type.colour : 'transparent',
-                    bgcolor: selected ? 'rgba(76,159,254,0.18)' : 'transparent',
-                    '&:hover': { bgcolor: selected ? 'rgba(76,159,254,0.24)' : 'rgba(255,255,255,0.05)' },
+                    bgcolor: selected ? alpha(colours.focus, 0.18) : 'transparent',
+                    '&:hover': { bgcolor: selected ? alpha(colours.focus, 0.24) : 'rgba(255,255,255,0.05)' },
                   }}
                 >
                   <TypePicture type={type} sprite={type.sprite ? sprites?.[type.sprite] : undefined} size={32} />
@@ -204,7 +206,7 @@ function TypeDetail({ type, index, project, focusName, onDeleted }: { type: Enti
           <Fields>
             <Field label="Name"><TextInput label="Entity type name" value={type.name} autoFocus={focusName} onCommit={(name) => set({ name })} /></Field>
             <Field label="Colour">
-              <input type="color" aria-label={`Colour of ${type.name}`} value={type.colour} onChange={(event) => set({ colour: event.target.value })} style={{ width: ui(28), height: ui(22), padding: 0, border: '1px solid #3a3a3a', background: 'none' }} />
+              <input type="color" aria-label={`Colour of ${type.name}`} value={type.colour} onChange={(event) => set({ colour: event.target.value })} style={{ width: ui(28), height: ui(22), padding: 0, border: `1px solid ${colours.edge}`, background: 'none' }} />
               <Typography variant="body2" color="text.secondary">On the map when it has no sprite, and in lists</Typography>
             </Field>
             <Field label="Sprite">

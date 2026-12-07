@@ -11,6 +11,8 @@ import type { ReactNode, RefObject } from 'react'
 import { fileUrl } from '../api.ts'
 import { useStudio } from '../store.ts'
 import { BAR } from '../theme.ts'
+import { alpha } from '@mui/material/styles'
+import { colours } from '../colours.ts'
 
 /** A file of the game folder as an image; null while loading, 'error' if it cannot be shown. */
 export function useImage(path: string | undefined): HTMLImageElement | null | 'error' {
@@ -51,7 +53,7 @@ export function ToolButton({ title, active, disabled, onClick, children }: { tit
           aria-pressed={active}
           disabled={disabled}
           onClick={onClick}
-          sx={{ color: active ? 'primary.main' : 'text.primary', bgcolor: active ? 'rgba(76,159,254,0.16)' : 'transparent' }}
+          sx={{ color: active ? 'primary.main' : 'text.primary', bgcolor: active ? alpha(colours.focus, 0.16) : 'transparent' }}
         >
           {children}
         </IconButton>
@@ -61,7 +63,7 @@ export function ToolButton({ title, active, disabled, onClick, children }: { tit
 }
 
 export function Divider() {
-  return <Box sx={{ width: '1px', alignSelf: 'stretch', my: 1, mx: 1, bgcolor: '#3a3a3a', flexShrink: 0 }} />
+  return <Box sx={{ width: '1px', alignSelf: 'stretch', my: 1, mx: 1, bgcolor: 'divider', flexShrink: 0 }} />
 }
 
 const MAX_ZOOM = 12
@@ -109,7 +111,7 @@ export function Viewport({ initialZoom, maxZoom = MAX_ZOOM, tools, info, status,
         <Typography variant="body2" color="text.secondary" noWrap sx={{ ml: 2, flex: 1, minWidth: 0 }}>{info}</Typography>
         {status && <Typography variant="body2" component="div" sx={{ flexShrink: 0, ml: 1 }}>{status}</Typography>}
       </Box>
-      <Box ref={area} sx={{ flex: 1, minHeight: 0, overflow: 'auto', p: 4, bgcolor: '#161616', touchAction }}>{children(zoom)}</Box>
+      <Box ref={area} sx={{ flex: 1, minHeight: 0, overflow: 'auto', p: 4, bgcolor: 'background.sunken', touchAction }}>{children(zoom)}</Box>
     </Box>
   )
 }

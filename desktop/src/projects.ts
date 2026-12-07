@@ -7,6 +7,7 @@ import { CLOSE_DOCUMENT, TAB_BAR_HEIGHT } from './protocol.ts'
 import type { BuildMarker, PageStatus, ShellState, TabState } from './protocol.ts'
 import { portCandidates, saveState, withRecent } from './state.ts'
 import type { DesktopState } from './state.ts'
+import { colours } from '../../app/src/colours.ts'
 
 export interface Paths {
   host: string
@@ -332,7 +333,7 @@ export class Projects {
     tab.status = 'ready'
     this.state.ports[tab.root] = port
     const view = new WebContentsView({ webPreferences: { preload: this.paths.pagePreload, sandbox: true, contextIsolation: true, nodeIntegration: false } })
-    view.setBackgroundColor('#1c1c1c')
+    view.setBackgroundColor(colours.page)
     tab.view = view
     this.guard(view.webContents, url, tab)
     this.window.contentView.addChildView(view)

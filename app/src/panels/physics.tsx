@@ -104,7 +104,7 @@ export function PhysicsEditor() {
   )
   return (
     <Box sx={{ height: '100%', overflow: 'auto', containerType: 'inline-size' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', px: 1.5, minHeight: BAR.tool, borderBottom: '1px solid #111', bgcolor: 'background.default' }}><UndoButtons /></Box>
+      <Box sx={{ display: 'flex', alignItems: 'center', px: 1.5, minHeight: BAR.tool, borderBottom: 1, borderColor: 'divider', bgcolor: 'background.default' }}><UndoButtons /></Box>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start' }}>
         <Box sx={{ flex: '1 1 340px', minWidth: 0, p: 2, '@container (min-width: 760px)': { position: 'sticky', top: 0 } }}>
           <Preview physics={physics} />
@@ -450,7 +450,7 @@ function Preview({ physics }: { physics: Physics }) {
         }}
         onKeyUp={(event) => keys.current.delete(event.code)}
         onBlur={() => keys.current.clear()}
-        sx={{ display: 'block', width: '100%', aspectRatio: `${SCREEN.width} / ${SCREEN.height}`, border: '1px solid #3a3a3a', '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 1 } }}
+        sx={{ display: 'block', width: '100%', aspectRatio: `${SCREEN.width} / ${SCREEN.height}`, border: 1, borderColor: 'divider', '&:focus-visible': { outline: '2px solid', outlineColor: 'focus', outlineOffset: 1 } }}
       />
       <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
         {topDown ? 'Click it, then walk with the arrow keys.' : 'Click it, then play: arrow keys to run, Space to jump.'} The demo comes back when you stop.

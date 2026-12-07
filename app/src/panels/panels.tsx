@@ -444,17 +444,17 @@ export function ActivityBar() {
   const { toggleHidden, open, setCollapsed } = useSidebar.getState()
   const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘B' : 'Ctrl+B'
   return (
-    <Box component="nav" aria-label="Activity bar" sx={{ width: BAR.activity, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5, py: 1, bgcolor: '#141414', borderRight: 1, borderColor: 'divider', overflowY: 'auto', overflowX: 'hidden' }}>
+    <Box component="nav" aria-label="Activity bar" sx={{ width: BAR.activity, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5, py: 1, bgcolor: 'background.bar', borderRight: 1, borderColor: 'divider', overflowY: 'auto', overflowX: 'hidden' }}>
       <ActivityButton title={`${hidden ? 'Show' : 'Hide'} the Project sidebar (${shortcut})`} active={false} onClick={toggleHidden} pressed={!hidden}>
         <ViewSidebarOutlinedIcon sx={{ transform: 'scaleX(-1)' }} />
       </ActivityButton>
-      <Box sx={{ width: '60%', borderTop: 1, borderColor: '#3a3a3a', my: 0.5 }} />
+      <Box sx={{ width: '60%', borderTop: 1, borderColor: 'divider', my: 0.5 }} />
       {SHORTCUTS.map(({ selection, label, Icon }) => (
         <ActivityButton key={selection.kind} title={label} active={kind === selection.kind} onClick={() => select(selection)}>
           <Icon />
         </ActivityButton>
       ))}
-      <Box sx={{ width: '60%', borderTop: 1, borderColor: '#3a3a3a', my: 0.5 }} />
+      <Box sx={{ width: '60%', borderTop: 1, borderColor: 'divider', my: 0.5 }} />
       {SECTION_ICONS.map(({ title, Icon, kinds }) => (
         <ActivityButton
           key={title}
@@ -524,9 +524,9 @@ function ProjectSettings() {
   )
   return (
     <Box sx={{ height: '100%', overflow: 'auto' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', px: 1.5, minHeight: BAR.tool, borderBottom: '1px solid #111', bgcolor: 'background.default' }}><UndoButtons /></Box>
+      <Box sx={{ display: 'flex', alignItems: 'center', px: 1.5, minHeight: BAR.tool, borderBottom: 1, borderColor: 'divider', bgcolor: 'background.default' }}><UndoButtons /></Box>
       {/* Why the last undo or redo did nothing, if it did not: a change here reached other documents. */}
-      {notice && <Typography variant="body2" color="warning.main" role="status" sx={{ px: 2, py: 0.75, position: 'sticky', top: 0, zIndex: 1, bgcolor: 'background.default', borderBottom: '1px solid #111' }}>{notice}</Typography>}
+      {notice && <Typography variant="body2" color="warning.main" role="status" sx={{ px: 2, py: 0.75, position: 'sticky', top: 0, zIndex: 1, bgcolor: 'background.default', borderBottom: 1, borderColor: 'divider' }}>{notice}</Typography>}
       <Heading>Project</Heading>
       <Fields>
         <Field label="Name"><TextInput label="Project name" value={project.name} onCommit={(name) => update({ name })} /></Field>

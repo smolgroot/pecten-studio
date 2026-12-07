@@ -3,6 +3,7 @@
 import Box from '@mui/material/Box'
 import type { ReactNode } from 'react'
 import { ui } from '../theme.ts'
+import { colours } from '../colours.ts'
 
 /** The shell's colours: body, its shade, and the buttons. */
 export const SHELLS = {
@@ -65,7 +66,7 @@ export function Shell({ colour, held, hold, powered, children }: ShellProps) {
     style: { cursor: 'pointer', touchAction: 'none' } as const,
   })
   const lit = (bit: number) => (held & bit) !== 0
-  const press = (bit: number) => (lit(bit) ? '#4c9ffe' : c.button)
+  const press = (bit: number) => (lit(bit) ? colours.focus : c.button)
   const by = LID + 18
   return (
     <Box sx={{ position: 'relative', width: '100%', aspectRatio: `${W} / ${H}`, userSelect: 'none', filter: 'drop-shadow(0 12px 24px rgba(0,0,0,.5))' }} onContextMenu={(event) => event.preventDefault()}>
@@ -137,7 +138,7 @@ export function Key({ children }: { children: ReactNode }) {
   return (
     <Box
       component="kbd"
-      sx={{ display: 'inline-block', minWidth: ui(18), px: 0.5, py: '1px', mx: 0.25, textAlign: 'center', fontFamily: 'inherit', fontSize: ui(10), lineHeight: 1.4, color: 'text.primary', bgcolor: '#2a2a2a', border: '1px solid #444', borderBottomWidth: 2, borderRadius: '4px' }}
+      sx={{ display: 'inline-block', minWidth: ui(18), px: 0.5, py: '1px', mx: 0.25, textAlign: 'center', fontFamily: 'inherit', fontSize: ui(10), lineHeight: 1.4, color: 'text.primary', bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderBottomWidth: 2, borderRadius: '4px' }}
     >
       {children}
     </Box>
@@ -168,5 +169,5 @@ export function ControlsLegend() {
 
 /** A thin divider between groups of the toolbar. */
 export function Divider() {
-  return <Box sx={{ width: '1px', alignSelf: 'stretch', my: 0.5, bgcolor: '#333' }} />
+  return <Box sx={{ width: '1px', alignSelf: 'stretch', my: 0.5, bgcolor: 'divider' }} />
 }
