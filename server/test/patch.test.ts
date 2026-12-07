@@ -32,7 +32,7 @@ function copySample(to: string): void {
 const doc = (file: string) => JSON.parse(readFileSync(path.join(folder, 'studio', file), 'utf8')) as Record<string, unknown> & { [key: string]: any }
 const save = (file: string, json: unknown) => writeFileSync(path.join(folder, 'studio', file), JSON.stringify(json, null, 2))
 const rom = () => new Uint8Array(readFileSync(path.join(folder, ROM)))
-const screen = async (bytes: Uint8Array, steps: Step[] = [{ frames: 60, keys: [] }]) => Buffer.from((await runRom(bytes, steps)).at(-1)!.data)
+const screen = async (bytes: Uint8Array, steps: Step[] = [{ frames: 60, keys: [] }]) => Buffer.from((await runRom(bytes, steps)).screens.at(-1)!.data)
 
 beforeEach(() => {
   folder = mkdtempSync(path.join(tmpdir(), 'pecten-patch-'))

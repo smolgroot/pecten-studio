@@ -145,6 +145,22 @@ Look the number up when the entity is set up, not every frame: like `entity.int`
 
   It costs 20 bytes of EWRAM and one read a frame in dev builds, and does nothing in a release build. A game that does not call it shows its player in the list, but a change to it is never taken. Entities need no code: the studio writes their slots in the table of live entities, which the game reads every frame.
 
+- **`log!`:** prints a line to the studio's [Log panel](./build-and-play#log-panel). See [Printing to the log](#the-log).
+
+### Printing to the log {#the-log}
+
+`pecten_studio_rt::log!` takes what `format!` takes:
+
+```rust
+pecten_studio_rt::log!("collected: score {score}");
+```
+
+The line shows in the [Log panel](./build-and-play#log-panel) while the game runs in the Play panel, in the answer of the [`run_rom` tool](./agents#the-log), and in mGBA's log. `agb::println!` and `agb::eprintln!` show there too. If your game has a copy of the runtime from before `log!`, use `agb::println!`.
+
+Without the `agb` feature, as in host tests of your game's rules, `log!` prints nothing.
+
+It works in dev and release builds. On a console, nothing is formatted or printed: a line costs only the check for mGBA. In the studio and in mGBA, the text is formatted and copied a byte at a time, which takes a good part of a frame's time if you print a lot. Print when something happens, not every frame. A line longer than 256 bytes is split into several, and only the last part keeps its error or fatal mark.
+
 ## Behaviours
 
 `behaviour` has what common entities do, so a game only writes what is special about it. Like `data` and `physics`, it has no dependencies, does not allocate, and compiles for the host, so you can test a game's rules without a console.
@@ -602,7 +618,7 @@ The table of live entities is in EWRAM, 108 bytes a slot, with room for 4 behavi
 
 ## The sample game
 
-`sample/` is a complete game built this way: a hero that runs, jumps, climbs a ramp, respawns on spikes, walks from one room into the next while the camera scrolls, collects coins and floating diamonds, and is sent back by a patrolling sentry bot. Its `src/main.rs` is about 360 lines, with the sentry bot, coins and diamonds taken from the [behaviours](#behaviours) their types list in `studio/project.json`. The diamonds float with `bob`, a behaviour of the game's own, in `src/bob.rs` and `src/declarations.rs` (see [Behaviours of your game's own](#game-behaviours)). It has no shooters, moving platforms, doors, checkpoints, ability pickups or spawners yet, and does nothing with their events. Its loop is one `data::update_entities` call, which runs whatever behaviours each type lists, so a new enemy or pickup needs no change to `main.rs`: give a type a sprite and patrol and hazard, or collectible, place it, and build (see [Making an enemy](./entities#making-an-enemy)). It builds from its own folder, with the nightly toolchain pinned in `sample/rust-toolchain.toml` and `agb-gbafix` installed:
+`sample/` is a complete game built this way: a hero that runs, jumps, climbs a ramp, respawns on spikes, walks from one room into the next while the camera scrolls, collects coins and floating diamonds, and is sent back by a patrolling sentry bot. It [prints to the log](#the-log) when it starts, enters another room and collects something. Its `src/main.rs` is about 360 lines, with the sentry bot, coins and diamonds taken from the [behaviours](#behaviours) their types list in `studio/project.json`. The diamonds float with `bob`, a behaviour of the game's own, in `src/bob.rs` and `src/declarations.rs` (see [Behaviours of your game's own](#game-behaviours)). It has no shooters, moving platforms, doors, checkpoints, ability pickups or spawners yet, and does nothing with their events. Its loop is one `data::update_entities` call, which runs whatever behaviours each type lists, so a new enemy or pickup needs no change to `main.rs`: give a type a sprite and patrol and hazard, or collectible, place it, and build (see [Making an enemy](./entities#making-an-enemy)). It builds from its own folder, with the nightly toolchain pinned in `sample/rust-toolchain.toml` and `agb-gbafix` installed:
 
 ```sh
 cd sample && cargo build        # or press Build dev in the studio

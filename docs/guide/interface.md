@@ -14,7 +14,7 @@ Panels are dockable: drag them, tab them together and split them.
 | **Document tabs** | One tab per open item: World, a room, a tileset, a sprite, Entities, Project settings, Play, Audio, Tools or one tool, or an image in the pixel editor. |
 | **Properties** | The settings of whatever is open or selected: a room's name, size, tileset, music and backgrounds, a sprite's anchor and hitbox, and so on. |
 | **Tiles & Layers** | In a room: its layers, the entity types to place and the collision classes. |
-| **Problems** and **Build** | Below the editor. Problems lists what is wrong; Build runs and streams the build. |
+| **Problems**, **Build** and **Log** | Below the editor. Problems lists what is wrong; Build runs and streams the build; [Log](./build-and-play#log-panel) shows what the running game prints. |
 
 The top bar shows the project name and, on the right, whether the built ROM is up to date and the number of errors and warnings. When a change needs a build, it says why and offers **Build dev**; see [ROM state in the top bar](./build-and-play#rom-state-in-the-top-bar). In the [desktop app](./desktop), the project tabs take the top bar's place and show the same on their right.
 
@@ -39,7 +39,7 @@ The thin strip of icons on the far left works like VS Code's. The top button, or
 
 ## Narrow screens and phones
 
-One panel is shown at a time, switched with the tabs along the bottom (Project, the open item, Tiles, Properties, Build, Problems). Touch targets are larger.
+One panel is shown at a time, switched with the tabs along the bottom (Project, the open item, Tiles, Properties, Build, Log, Problems). Swipe the row to reach the ones off screen. Touch targets are larger.
 
 ![The studio at phone width](/screenshots/mobile.png)
 

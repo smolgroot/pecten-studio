@@ -1,9 +1,14 @@
 // Pause, step and rewind for the Play panel (US-023). A save state every
 // STATE_EVERY frames and the buttons of every frame: going back loads the last state
 // at or before the frame and runs the frames after it with the buttons they had.
+//
+// It is the one place that runs the game's frames, so it also collects what the game
+// prints (US-025): once for each frame that happens, none for a replay.
+import { takeLog } from '@pecten-studio/core'
+import type { LogLine, Loggable } from '@pecten-studio/core'
 
 /** What the history needs from the emulator. */
-export interface Rewindable {
+export interface Rewindable extends Loggable {
   step_frame(): Uint8Array
   set_pressed_keys(keys: number): void
   save_state(): Uint8Array
@@ -11,6 +16,13 @@ export interface Rewindable {
   take_audio_samples(): Int16Array
   /** The picture last drawn, which a loaded state brings back. */
   frame(): Uint8Array
+}
+
+/** Where the history puts what the game prints. */
+export interface LogSink {
+  add(lines: LogLine[]): void
+  /** Forgets the lines of frames after this one. */
+  dropAfter(frame: number): void
 }
 
 /** Frames between save states: half a second at the console's rate. */
@@ -28,15 +40,22 @@ export class RewindHistory {
   /** Buttons held on each frame, from `first`. */
   private keys: number[] = []
 
-  private readonly core: Rewindable
+  /** Frames run before the history last began: with `frame`, the frames since power-on. */
+  private before = 0
 
-  constructor(core: Rewindable) {
+  private readonly core: Rewindable
+  private readonly log: LogSink | undefined
+
+  constructor(core: Rewindable, log?: LogSink) {
     this.core = core
+    this.log = log
+    if (log) core.set_debug_log_enabled?.(true)
     this.restart()
   }
 
   /** Forgets everything: the game changed in a way the buttons do not replay. */
   restart(): void {
+    this.before += this.frame
     this.frame = 0
     this.first = 0
     this.keys = []
@@ -68,9 +87,12 @@ export class RewindHistory {
     }
     this.keys.length = this.frame - this.first
     this.keys.push(keys)
+    this.log?.dropAfter(this.before + this.frame)
     this.core.set_pressed_keys(keys)
     this.frame++
-    return this.core.step_frame()
+    const pixels = this.core.step_frame()
+    this.log?.add(takeLog(this.core, this.before + this.frame))
+    return pixels
   }
 
   /**
@@ -91,6 +113,8 @@ export class RewindHistory {
       pixels = this.core.step_frame()
     }
     this.core.take_audio_samples()
+    // Printed again by the replay: the log has these lines already.
+    this.core.take_debug_log?.()
     this.frame = target
     return pixels ?? this.core.frame()
   }

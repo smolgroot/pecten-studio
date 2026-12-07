@@ -21,6 +21,19 @@ pub mod physics;
 #[cfg(feature = "agb")]
 pub mod gfx;
 
+/// Prints a line to mGBA's debug output, which the studio's Log panel and `run_rom`
+/// show with the frame it was printed on. It takes what [`format!`] takes.
+///
+/// Without the `agb` feature, as in host tests of game rules, it prints nothing.
+///
+/// [`format!`]: https://doc.rust-lang.org/alloc/macro.format.html
+#[macro_export]
+macro_rules! log {
+    ($($arg:tt)*) => {
+        $crate::debug::log(::core::format_args!($($arg)*))
+    };
+}
+
 /// Includes the project's rooms, collision and entities as a `data` module.
 #[macro_export]
 macro_rules! include_data {

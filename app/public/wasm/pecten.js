@@ -143,6 +143,13 @@ export class WasmEmulator {
         return v1;
     }
     /**
+     * Turns the mGBA debug-log registers on, so a debugger can read what the game prints.
+     * @param {boolean} enabled
+     */
+    set_debug_log_enabled(enabled) {
+        wasm.wasmemulator_set_debug_log_enabled(this.__wbg_ptr, enabled);
+    }
+    /**
      * Sets the pressed buttons as a KEYINPUT bit mask (1 = pressed): A, B, Select, Start,
      * Right, Left, Up, Down, R, L.
      * @param {number} pressed
@@ -180,6 +187,17 @@ export class WasmEmulator {
     take_backup_dirty() {
         const ret = wasm.wasmemulator_take_backup_dirty(this.__wbg_ptr);
         return ret !== 0;
+    }
+    /**
+     * Removes and returns the lines the ROM has printed since the last call, each as its
+     * mGBA level digit (0 fatal to 4 debug) followed by the text.
+     * @returns {string[]}
+     */
+    take_debug_log() {
+        const ret = wasm.wasmemulator_take_debug_log(this.__wbg_ptr);
+        var v1 = getArrayJsValueFromWasm0(ret[0], ret[1]);
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v1;
     }
     /**
      * Writes bytes to EWRAM or IWRAM at `addr`, for a debugger.
@@ -334,6 +352,17 @@ const WasmEmulatorFinalization = (typeof FinalizationRegistry === 'undefined')
 function getArrayI16FromWasm0(ptr, len) {
     ptr = ptr >>> 0;
     return getInt16ArrayMemory0().subarray(ptr / 2, ptr / 2 + len);
+}
+
+function getArrayJsValueFromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    const mem = getDataViewMemory0();
+    const result = [];
+    for (let i = ptr; i < ptr + 4 * len; i += 4) {
+        result.push(wasm.__wbindgen_externrefs.get(mem.getUint32(i, true)));
+    }
+    wasm.__externref_drop_slice(ptr, len);
+    return result;
 }
 
 function getArrayU8FromWasm0(ptr, len) {

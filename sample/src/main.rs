@@ -23,6 +23,9 @@
 //! The runtime runs only its library, so the game runs `bob` before an entity's other
 //! behaviours.
 //!
+//! `pecten_studio_rt::log!` prints where the hero is and what it collects, for the
+//! studio's Log panel.
+//!
 //! Sound effects are the project's audio list, played by id: `jump`, `coin`, `diamond`
 //! and `damage`.
 //!
@@ -164,6 +167,8 @@ fn main(mut gba: agb::Gba) -> ! {
 
     // The hero lives in world pixels; `room` is the one its middle is in.
     let (mut room, mut body) = start(&world);
+    // Lines for the studio's Log panel and `run_rom`: a few, on things that happen once.
+    pecten_studio_rt::log!("start in room {room}");
     // Where the hero comes back to after a hazard or a fall off the map: where it entered the room.
     let mut entry = body;
     let mut view = WorldView::new(&world, gfx::ART, room, &mut graphics);
@@ -247,6 +252,7 @@ fn main(mut gba: agb::Gba) -> ! {
         match world.room_at(x, y) {
             Some(next) if next != room => {
                 room = next;
+                pecten_studio_rt::log!("entered room {room}");
                 entry = walker.settled(body);
                 data::enter_room(entities, &world, room, |index| found.has(index));
                 // A room drawn with another tileset cannot share the screen: cut to it.
@@ -331,6 +337,7 @@ fn main(mut gba: agb::Gba) -> ! {
             |kind, entity, event| match event {
                 Event::Collect { value } if found.take(entity.index as usize) => {
                     score = score.saturating_add(value.max(0) as u32);
+                    pecten_studio_rt::log!("collected: score {score}");
                     play(&mut mixer, if kind == EntityKind::Diamond { audio::sfx::DIAMOND } else { audio::sfx::COIN });
                 }
                 Event::Hurt => hurt = true,

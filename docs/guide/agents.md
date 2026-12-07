@@ -82,7 +82,7 @@ In the [desktop app](./desktop#coding-agents), each open project has its own end
 | `sprite_create`, `sprite_set_animation`, `sprite_remove_animation`, `sprite_set_geometry` | Sprites from a sheet in the folder, their animations, anchor and hitbox |
 | `audio_add` | Add a WAV, XM, MOD or MIDI file in the folder as a sound effect or track |
 | `render_room`, `render_tileset`, `render_sprite` | Pictures: a room (optionally tinted by collision), a tileset or sprite sheet with its grid |
-| `build`, `patch_rom`, `run_rom` | Build the ROM; put changed level data into the built ROM without a build; run it headless for given frames and held buttons and get a picture after each step |
+| `build`, `patch_rom`, `run_rom` | Build the ROM; put changed level data into the built ROM without a build; run it headless for given frames and held buttons and get a picture after each step, with the lines the game printed |
 | `studio_view`, `studio_open` | What the author has open; put an item in front of them (studio endpoint only) |
 
 `room_update` darkens layers (see [Darkening layers](./rooms#darkening-layers)) with three parameters: `dimLevel`, from 0 to 16; `dimLayers`, the tile layers to darken, by number (0 is the back layer) or name, which replaces the set, so `[]` turns dimming off for all tile layers; and `dim` on each entry of `backgrounds`. `project_overview` shows which layers are dimmed and the level.
@@ -91,7 +91,21 @@ In the [desktop app](./desktop#coding-agents), each open project has its own end
 
 `entity_type_set` replaces a type's `props`, the definitions of its own properties. Each has a `name` (lowercase letters, digits and `_`, starting with a letter), a `type` (`int`, `bool`, `string`, `enum` or `ref`) and a `default`; an `int` may have `min` and `max`, an `enum` has `options`, and a `ref` has the default `""` and may have `types` (see [References](#references)). It does not change any room, and it cannot tell a rename from a property taken away and another added. So its answer lists what the new definitions leave in the rooms, by room and entity number (counted from 0, as `validate` counts them): "Placed values that no longer fit", with why (`hall entity 0: shield is 7; it is a whole number from 0 to 5`), and "Placed values for properties the type no longer has". An agent puts them right with `entity_update`, passing every value it means to keep. `validate` reports a value that does not fit as an error in the room. The build does not check these values yet. See [Properties](./entities#properties).
 
-When the ROM `run_rom` runs is out of date, its answer ends with a line that says so, for example "This ROM is out of date: Rust source changed: src/main.rs. Run the build tool to see the change.", or, when only level data changed, a note to run `patch_rom`. An agent then knows the pictures do not show its last edit.
+### The game log {#the-log}
+
+`run_rom` answers with what the game printed with [`pecten_studio_rt::log!`](./making-a-game#the-log), `agb::println!` or `agb::eprintln!`, and a panic's message, so an agent can check what happened as well as what it sees:
+
+```text
+Game log, frames counted from power-on:
+frame 1: start in room 0
+frame 138: collected: score 1
+```
+
+A line that is not an ordinary one has its level after the frame, as `frame 90 [error]: ...`. The answer holds the last 100 lines and says how many earlier ones it left out. The frame numbers are the ones the [Log panel](./build-and-play#log-panel) shows.
+
+### An out-of-date ROM
+
+When the ROM `run_rom` runs is out of date, its answer has a line that says so, for example "This ROM is out of date: Rust source changed: src/main.rs. Run the build tool to see the change.", or, when only level data changed, a note to run `patch_rom`. An agent then knows the pictures do not show its last edit.
 
 Every write is validated and answered with the problems it left in that file. `validate` and `pecten-studio validate` also report rooms and tilesets over the 1024 background tiles or 16 background palettes, and images the build could not convert, so an agent sees them without running a build. Errors inside a tool come back as text the agent can act on ("the tileset has 16 tiles, numbered 0 to 15; there is no tile 99").
 

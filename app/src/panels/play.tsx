@@ -37,6 +37,7 @@ import type { DebugMap, LiveView, Overlay, SectionIndex, StartSpot, Video } from
 import { api, fileUrl } from '../api.ts'
 import type { PatchResult, RomInfo, ToolchainReport } from '../api.ts'
 import { dataUseLine } from '../datause.ts'
+import { useGameLog } from '../gamelog.ts'
 import { useStudio } from '../store.ts'
 import { ui } from '../theme.ts'
 import { EntityList } from './inspector.tsx'
@@ -207,6 +208,9 @@ interface Emulator {
   save_state: () => Uint8Array
   load_state: (data: Uint8Array) => void
   frame: () => Uint8Array
+  /** Both missing from cores older than US-025. */
+  set_debug_log_enabled?: (enabled: boolean) => void
+  take_debug_log?: () => string[]
   /** Missing from cores older than US-024. */
   read_video?: () => Uint8Array
   free: () => void
@@ -374,7 +378,9 @@ export function PlayView() {
         }
         setStartNote(`Started in room “${spot.room}” at ${spot.x}, ${spot.y}.`)
       } else setStartNote(null)
-      history.current = new RewindHistory(emulator.current)
+      // A new run of the game, a new log.
+      useGameLog.getState().clear()
+      history.current = new RewindHistory(emulator.current, useGameLog.getState())
       setPaused(false)
       setTimeline(null)
       setRunning(true)

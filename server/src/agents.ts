@@ -186,7 +186,8 @@ A working order that avoids mistakes:
    Ctrl+Z in the studio undoes your change to a document.
 6. **Run.** \`build\` (or \`patch_rom\` when only level data changed since the last
    build), then \`run_rom\` with steps of frames and held buttons; it returns
-   a picture after each step. The game starts from power-on every time, so script
+   a picture after each step, and what the game printed with
+   \`pecten_studio_rt::log!("...")\`, with the frame of each line. The game starts from power-on every time, so script
    the whole path to what you want to see.
 
 ## Coordinates

@@ -2,7 +2,7 @@
 
 ## Build panel
 
-The Build panel sits beside Problems below the editor.
+The Build panel sits with Problems and [Log](#log-panel) below the editor.
 
 ![The Build panel after a dev build, with how much level data each ROM holds](/screenshots/build-panel.png)
 
@@ -113,7 +113,7 @@ The handheld button draws the screen in a folding handheld, in one of four colou
 While the game runs, the studio keeps its last 12 seconds or so of frames. When it is paused, a slider under the screen covers those frames: drag it to go back to any of them. The line under it says where you are, for example "Paused · −2 frames · 4.2 s kept · Resume goes on from here, and drops the frames after it."
 
 - **Step** inside the frames kept shows the next one as it was. At the newest frame, it runs a new one with the buttons you hold.
-- **Resume** goes on from the frame shown. The frames after it are dropped, and the game plays on with what you press.
+- **Resume** goes on from the frame shown. The frames after it are dropped, with the lines they printed to the [Log panel](#log-panel), and the game plays on with what you press.
 - The frames kept start again when you press **Play / Restart** or **Reset**, when the game restarts after a rebuild, when a change is [applied live](#live-apply), and when you change a number in the [Entities](#entities) list.
 
 `P`, `,` and `.` do nothing while a text field has focus, so you can type them in the Entities list.
@@ -313,3 +313,32 @@ In the desktop app, the game pauses while its project's tab is hidden.
 
 Only one ROM runs at a time. If both dev and release ROMs exist, the panel lets you choose between them.
 :::
+
+## Log panel
+
+The **Log** panel shows what the game prints while it runs in the Play panel. It is a tab beside **Problems** and **Build** below the editor, so you can read it while you play. Each line starts with the number of the frame it was printed on.
+
+![The Log panel under the running game, with the sample's lines: where it started and the score after each coin, each with its frame number](/screenshots/play-log.png)
+
+Dev and release ROMs both print. These show in the panel:
+
+| The game uses | The line shows |
+| --- | --- |
+| `pecten_studio_rt::log!` or `agb::println!` | As written. |
+| `agb::eprintln!` | Marked "error:". |
+| A panic | The panic's message, marked "fatal:". |
+
+See [Printing to the log](./making-a-game#the-log) for the code.
+
+| Control | What it does |
+| --- | --- |
+| **Filter** | Shows only the lines containing what you type, in capitals or not. |
+| **All**, **Errors** | **Errors** shows only errors and panics. |
+| **Clear** | Removes the lines. |
+
+Beside **Clear**, the panel says how many lines there are, or how many of them the filters let through, as "1 of 3 lines". It scrolls to each new line, unless you have scrolled up to read.
+
+- The panel keeps the last 1000 lines, also while another tab is in front.
+- A new log starts each time the game starts again: **Play / Restart**, **Reset**, **Play from here**, and a restart after a rebuild or a patch. A change that is [applied live](#live-apply) keeps the log.
+- [Stepping back](#pause-step-and-rewind) keeps the lines. Going on from an earlier frame drops the lines of the frames after it.
+- Frames are counted from power-on: the first frame is 1. The "Frame" in the [Entities](#entities) list is the game's own count, so the two can differ.

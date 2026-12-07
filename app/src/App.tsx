@@ -12,6 +12,7 @@ import type { DockviewApi, IDockviewPanelProps } from 'dockview-react'
 import { useEffect, useRef, useState } from 'react'
 import { ActivityBar, DocumentPanel, ProblemsPanel, ProjectPanel, PropertiesPanel } from './panels/panels.tsx'
 import { BuildPanel } from './panels/play.tsx'
+import { LogPanel } from './panels/log.tsx'
 import { PalettePanel } from './panels/room.tsx'
 import { BAR } from './theme.ts'
 import { api } from './api.ts'
@@ -266,6 +267,7 @@ const dockComponents = {
   palette: () => <PalettePanel />,
   problems: () => <ProblemsPanel />,
   build: () => <BuildPanel />,
+  log: () => <LogPanel />,
   document: (props: IDockviewPanelProps<Selection>) => <DocumentPanel selection={props.params} />,
 }
 
@@ -364,6 +366,7 @@ function DockLayout() {
             dock.addPanel({ id: 'palette', component: 'palette', title: 'Tiles & Layers', position: { referencePanel: 'properties', direction: 'below' } })
             dock.addPanel({ id: 'problems', component: 'problems', title: 'Problems', position: { referencePanel: docId, direction: 'below' }, initialHeight: 190 })
             dock.addPanel({ id: 'build', component: 'build', title: 'Build', position: { referencePanel: 'problems', direction: 'within' } })
+            dock.addPanel({ id: 'log', component: 'log', title: 'Log', position: { referencePanel: 'problems', direction: 'within' } })
             dock.getPanel('problems')?.api.setActive()
             dock.getPanel(docId)?.api.setActive()
             // Clicking a document tab selects it, so Properties describes what is in front.
@@ -383,7 +386,7 @@ function StackLayout() {
   const selection = useStudio((s) => s.selection)
   const bundle = useStudio((s) => s.bundle)
   const problems = bundle?.problems.length ?? 0
-  const [tab, setTab] = useState<'project' | 'document' | 'palette' | 'properties' | 'problems' | 'build'>('document')
+  const [tab, setTab] = useState<'project' | 'document' | 'palette' | 'properties' | 'problems' | 'build' | 'log'>('document')
   // Picking an item in the project list shows it.
   const shown = useRef(selectionKey(selection))
   useEffect(() => {
@@ -402,6 +405,7 @@ function StackLayout() {
         {tab === 'properties' && <PropertiesPanel />}
         {tab === 'problems' && <ProblemsPanel />}
         {tab === 'build' && <BuildPanel />}
+        {tab === 'log' && <LogPanel />}
       </Box>
       <Tabs
         value={tab}
@@ -415,6 +419,7 @@ function StackLayout() {
         {selection.kind === 'room' && <Tab value="palette" label="Tiles" sx={{ minHeight: 44, minWidth: 0 }} />}
         <Tab value="properties" label="Properties" sx={{ minHeight: 44, minWidth: 0 }} />
         <Tab value="build" label="Build" sx={{ minHeight: 44, minWidth: 0 }} />
+        <Tab value="log" label="Log" sx={{ minHeight: 44, minWidth: 0 }} />
         <Tab value="problems" label={problems ? `Problems (${problems})` : 'Problems'} sx={{ minHeight: 44, minWidth: 0 }} />
       </Tabs>
     </Box>

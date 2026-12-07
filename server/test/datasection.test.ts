@@ -65,9 +65,9 @@ describe.skipIf(!existsSync(ROM))('the data section of the sample ROM', () => {
       // Mid-jump: a stronger jump is higher by now. (Walking right soon meets a wall at any speed.)
       { frames: 15, keys: ['A'] },
     ]
-    const [before] = (await runRom(rom, walk)).slice(-1)
-    const [after] = (await runRom(patched, walk)).slice(-1)
-    const [again] = (await runRom(rom, walk)).slice(-1)
+    const [before] = (await runRom(rom, walk)).screens.slice(-1)
+    const [after] = (await runRom(patched, walk)).screens.slice(-1)
+    const [again] = (await runRom(rom, walk)).screens.slice(-1)
     expect(Buffer.from(before!.data).equals(Buffer.from(again!.data)), 'runs are repeatable').toBe(true)
     expect(Buffer.from(before!.data).equals(Buffer.from(after!.data)), 'the patched speed shows').toBe(false)
   })

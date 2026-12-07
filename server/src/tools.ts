@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { BEHAVIOURS, Background, FORMAT_VERSION, GameBehaviours, behaviourCatalogue, Id, MAX_BACKGROUNDS, MAX_DIM, MULTI_DOCS, PropertyDef, SCREEN, SINGLE_DOCS, SPRITE_SIZES, TILE, docPath, emptyRoom, newMisfits, overriddenProps, pointersTo, propertyUsage, redundantProps, resizeRoom, rleEncode, slugify, uniqueId } from '@pecten-studio/core'
 import type { Behaviours, Documents, EntityType, Room } from '@pecten-studio/core'
 import type { Builder } from './build.ts'
-import { KEY_BITS, runRom } from './emulator.ts'
+import { KEY_BITS, describeLog, runRom } from './emulator.ts'
 import { describePatch, patchRom, romStatus, staleNote } from './patch.ts'
 import { HttpError } from './project.ts'
 import { documents, problemLines, saveAndReport, tool } from './toolkit.ts'
@@ -645,7 +645,7 @@ export const TOOLS: Tool[] = [
 
   tool(
     'run_rom',
-    'Runs the built ROM without a screen and returns pictures of the game. Give steps: how many frames to run (60 is about a second) and which buttons to hold meanwhile. One picture is returned at the end of each step. The game always starts from power-on. Build first.',
+    'Runs the built ROM without a screen and returns pictures of the game. Give steps: how many frames to run (60 is about a second) and which buttons to hold meanwhile. One picture is returned at the end of each step, and the lines the game printed (`pecten_studio_rt::log!`) with their frames. The game always starts from power-on. Build first.',
     z.object({
       mode: z.enum(['dev', 'release']).default('dev'),
       steps: z
@@ -657,11 +657,11 @@ export const TOOLS: Tool[] = [
       const status = await context.builder.status()
       const rom = status.roms[mode]
       if (!rom) throw new HttpError(409, `there is no ${mode} ROM yet; run the build tool first`)
-      const screens = await runRom(await readFile(context.project.resolve(rom.path)), steps)
+      const { screens, log } = await runRom(await readFile(context.project.resolve(rom.path)), steps)
       const lines = steps.map((step, i) => `${i + 1}. ${step.frames} frames holding ${step.keys.join(' + ') || 'nothing'}`)
       // So a game that does not show the last edit is not taken for one that ignores it.
       const note = staleNote(await romStatus(context.project, context.builder, mode).catch(() => ({ state: 'none' as const, mode })))
-      return { text: `Ran ${rom.path}. One picture per step, enlarged 2x:\n${lines.join('\n')}${note ? `\n\n${note}` : ''}`, images: screens.map((screen) => encodePng(scale(screen, 2))) }
+      return { text: `Ran ${rom.path}. One picture per step, enlarged 2x:\n${lines.join('\n')}${note ? `\n\n${note}` : ''}\n\n${describeLog(log)}`, images: screens.map((screen) => encodePng(scale(screen, 2))) }
     },
   ),
   ...BEHAVIOUR_TOOLS,
