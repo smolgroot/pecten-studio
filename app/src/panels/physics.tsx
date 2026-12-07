@@ -442,7 +442,8 @@ function Preview({ physics }: { physics: Physics }) {
         role="img"
         aria-label={topDown ? 'A pixel ball walking around a room seen from above' : 'A pixel ball running and jumping in a side view'}
         onKeyDown={(event) => {
-          if (!PREVIEW_KEYS.has(event.code)) return
+          // Alt+Left and Cmd+[ and the like are for the browser and the desktop app's menu.
+          if (event.altKey || event.metaKey || !PREVIEW_KEYS.has(event.code)) return
           event.preventDefault()
           if (!event.repeat) pressed.current.add(event.code)
           keys.current.add(event.code)

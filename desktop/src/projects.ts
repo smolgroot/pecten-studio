@@ -139,6 +139,12 @@ export class Projects {
     this.layout()
   }
 
+  /** Back (-1) or forward (1) through the items opened in the active project's page. */
+  go(step: 1 | -1): void {
+    const contents = this.active ? this.tabs.get(this.active)?.view?.webContents : undefined
+    if (contents && !contents.isDestroyed()) contents.navigationHistory.goToOffset(step)
+  }
+
   forget(root: string): void {
     this.state.recent = this.state.recent.filter((item) => item !== root)
     this.missing = this.missing.filter((item) => item !== root)

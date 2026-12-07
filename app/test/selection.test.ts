@@ -8,7 +8,7 @@ const at = { hash: '' }
 
 beforeAll(async () => {
   vi.stubGlobal('location', at)
-  vi.stubGlobal('history', { replaceState: () => undefined })
+  vi.stubGlobal('history', { pushState: () => undefined, replaceState: () => undefined })
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined })
   store = await import('../src/store.ts')
   sidebar = await import('../src/sidebar.ts')

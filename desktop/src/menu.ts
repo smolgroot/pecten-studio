@@ -5,6 +5,9 @@ export interface MenuActions {
   openFolder: () => void
   /** Closes the document tab in front in the active project, as in a code editor. */
   closeDocument: () => void
+  /** Moves through the items opened in the active project, as a browser's buttons do. */
+  back: () => void
+  forward: () => void
   closeProject: () => void
   nextProject: () => void
   previousProject: () => void
@@ -14,7 +17,7 @@ export interface MenuActions {
   dismissAgent: () => void
 }
 
-export function menuTemplate(actions: MenuActions, options: { devTools: boolean }): Electron.MenuItemConstructorOptions[] {
+export function menuTemplate(actions: MenuActions, options: { devTools: boolean; mac: boolean }): Electron.MenuItemConstructorOptions[] {
   return [
     {
       label: 'File',
@@ -41,6 +44,10 @@ export function menuTemplate(actions: MenuActions, options: { devTools: boolean 
       label: 'View',
       // No Edit menu: its Undo would take Ctrl+Z away from the editors.
       submenu: [
+        // On macOS, Option+Left moves by a word in a text field, so the keys differ there.
+        { label: 'Back', accelerator: options.mac ? 'Cmd+[' : 'Alt+Left', click: actions.back },
+        { label: 'Forward', accelerator: options.mac ? 'Cmd+]' : 'Alt+Right', click: actions.forward },
+        { type: 'separator' },
         { label: 'Reload Projects', click: actions.reloadPages },
         { label: 'Dismiss Agent Message', accelerator: 'CmdOrCtrl+Shift+M', click: actions.dismissAgent },
         { role: 'togglefullscreen' },

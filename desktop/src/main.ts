@@ -52,6 +52,8 @@ function buildMenu(projects: Projects): void {
     {
       openFolder: () => void projects.chooseFolder(),
       closeDocument: () => projects.closeDocument(),
+      back: () => projects.go(-1),
+      forward: () => projects.go(1),
       closeProject: () => projects.closeActive(),
       nextProject: () => projects.cycle(1),
       previousProject: () => projects.cycle(-1),
@@ -59,7 +61,7 @@ function buildMenu(projects: Projects): void {
       reloadPages: () => projects.reloadPages(),
       dismissAgent: () => projects.dismissAgent(),
     },
-    { devTools: !app.isPackaged },
+    { devTools: !app.isPackaged, mac: process.platform === 'darwin' },
   )
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }

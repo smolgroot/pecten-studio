@@ -51,6 +51,8 @@ One panel is shown at a time, switched with the tabs along the bottom (Project, 
 
 The open item is kept in the address bar (`#room:entry`, `#entities:sentry-bot`), so a reload or a pasted link comes back to it.
 
+The browser's back and forward move between the items you opened: after following a link, such as a problem to its entity type, back returns to where you were. Moving along the list of entity types with the arrow keys counts as one visit. The [desktop app](./desktop#projects-and-tabs) has keys for the same.
+
 ## Saving, undo and live reload
 
 - **Autosave.** Every edit saves by itself a moment after you make it. If a save fails, the top bar says so and the edit stays on screen.

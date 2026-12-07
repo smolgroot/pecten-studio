@@ -12,7 +12,7 @@ const saved: string[] = []
 beforeAll(async () => {
   // The store reads the page's address when it is made and saves with fetch.
   vi.stubGlobal('location', { hash: '#project' })
-  vi.stubGlobal('history', { replaceState: () => undefined })
+  vi.stubGlobal('history', { pushState: () => undefined, replaceState: () => undefined })
   vi.stubGlobal('fetch', async (url: string, init?: { method?: string }) => {
     saved.push(`${init?.method ?? 'GET'} ${url}`)
     return { ok: true, json: async () => ({ ok: true }), text: async () => '' }
