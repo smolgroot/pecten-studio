@@ -3,21 +3,21 @@ body { overflow: hidden; overscroll-behavior: none; }
 
 /* Dockview, in the studio's greys. */
 .dockview-theme-dark {
-  --dv-group-view-background-color: #262626;
-  --dv-tabs-and-actions-container-background-color: #1c1c1c;
-  --dv-activegroup-visiblepanel-tab-background-color: #262626;
-  --dv-activegroup-hiddenpanel-tab-background-color: #1c1c1c;
-  --dv-inactivegroup-visiblepanel-tab-background-color: #262626;
-  --dv-inactivegroup-hiddenpanel-tab-background-color: #1c1c1c;
-  --dv-activegroup-visiblepanel-tab-color: #e6e6e6;
-  --dv-activegroup-hiddenpanel-tab-color: #9a9a9a;
-  --dv-inactivegroup-visiblepanel-tab-color: #c4c4c4;
-  --dv-inactivegroup-hiddenpanel-tab-color: #8a8a8a;
-  --dv-separator-border: #111;
-  --dv-paneview-header-border-color: #111;
+  --dv-group-view-background-color: var(--studio-paper);
+  --dv-tabs-and-actions-container-background-color: var(--studio-page);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--studio-paper);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--studio-page);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--studio-paper);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--studio-page);
+  --dv-activegroup-visiblepanel-tab-color: var(--studio-text);
+  --dv-activegroup-hiddenpanel-tab-color: var(--studio-text-secondary);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--studio-tab-text);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--studio-tab-hidden);
+  --dv-separator-border: var(--studio-divider);
+  --dv-paneview-header-border-color: var(--studio-divider);
   --dv-tabs-and-actions-container-height: 33px;
   --dv-tabs-and-actions-container-font-size: 14px;
-  --dv-drag-over-background-color: rgba(76, 159, 254, 0.25);
+  --dv-drag-over-background-color: color-mix(in srgb, var(--studio-focus) 25%, transparent);
 }
 
 /* Tabs as chips, as in recent browsers and IDEs: each is a rounded pill with a gap around it, no
@@ -33,26 +33,26 @@ body { overflow: hidden; overscroll-behavior: none; }
   overflow: hidden;
   transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 }
-.dockview-theme-dark .dv-tab.dv-inactive-tab:hover { background-color: #2c2c2c; color: #d0d0d0; }
+.dockview-theme-dark .dv-tab.dv-inactive-tab:hover { background-color: var(--studio-tab-hover); color: var(--studio-tab-hover-text); }
 .dockview-theme-dark .dv-tab.dv-active-tab {
-  background-color: #383838;
-  border-color: rgba(76, 159, 254, 0.55);
-  color: #f2f2f2;
+  background-color: var(--studio-tab-active);
+  border-color: color-mix(in srgb, var(--studio-focus) 55%, transparent);
+  color: var(--studio-tab-active-text);
 }
 .dockview-theme-dark .dv-tab .dv-default-tab-action { border-radius: 4px; }
 .dockview-theme-dark .dv-tab .dv-default-tab-action:hover { border-radius: 4px; background-color: rgba(255, 255, 255, 0.14); }
-.dockview-theme-dark .dv-tab:focus-visible { outline: 2px solid #4c9ffe; outline-offset: -2px; }
+.dockview-theme-dark .dv-tab:focus-visible { outline: 2px solid var(--studio-focus); outline-offset: -2px; }
 /* Panels and groups get softly rounded corners too. */
-.dockview-theme-dark .dv-groupview { border-radius: 6px; overflow: hidden; border: 1px solid #3a3a3a; }
+.dockview-theme-dark .dv-groupview { border-radius: 6px; overflow: hidden; border: 1px solid var(--studio-divider); }
 
 /* Thin scrollbars in the studio's greys. The standard properties cover Firefox and current Chromium
    (Electron); the webkit rules are for older engines. The thumb brightens on hover. */
-* { scrollbar-width: thin; scrollbar-color: #4a4a4a transparent; }
+* { scrollbar-width: thin; scrollbar-color: var(--studio-scrollbar) transparent; }
 *::-webkit-scrollbar { width: 8px; height: 8px; }
 *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner { background: transparent; }
-*::-webkit-scrollbar-thumb { background: #4a4a4a; border-radius: 4px; border: 2px solid transparent; background-clip: content-box; }
-*::-webkit-scrollbar-thumb:hover { background: #6a6a6a; background-clip: content-box; }
-.dockview-theme-dark { --dv-tabs-container-scrollbar-color: #4a4a4a; }
+*::-webkit-scrollbar-thumb { background: var(--studio-scrollbar); border-radius: 4px; border: 2px solid transparent; background-clip: content-box; }
+*::-webkit-scrollbar-thumb:hover { background: var(--studio-scrollbar-hover); background-clip: content-box; }
+.dockview-theme-dark { --dv-tabs-container-scrollbar-color: var(--studio-scrollbar); }
 
 .pixelated { image-rendering: pixelated; }
 /* Transparent pixels show over a checkerboard, as in any image editor. */

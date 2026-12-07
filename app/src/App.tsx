@@ -186,7 +186,7 @@ function TopBar() {
   if (desktop) return null
 
   return (
-    <Box component="header" sx={{ height: BAR.top, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 3, px: 3, bgcolor: '#141414', borderBottom: 1, borderColor: 'divider' }}>
+    <Box component="header" sx={{ height: BAR.top, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 3, px: 3, bgcolor: 'background.bar', borderBottom: 1, borderColor: 'divider' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Box component="img" src="/logo.png" alt="" sx={{ height: BAR.top - 14, width: 'auto', imageRendering: 'pixelated' }} />
         <Typography sx={{ fontWeight: 700, letterSpacing: 0.4 }}>Pecten-Studio</Typography>
@@ -412,7 +412,7 @@ function StackLayout() {
         onChange={(_event, value: typeof tab) => setTab(value)}
         variant="scrollable"
         scrollButtons={false}
-        sx={{ flexShrink: 0, minHeight: 44, bgcolor: '#141414', borderTop: 1, borderColor: 'divider', pb: 'env(safe-area-inset-bottom)' }}
+        sx={{ flexShrink: 0, minHeight: 44, bgcolor: 'background.bar', borderTop: 1, borderColor: 'divider', pb: 'env(safe-area-inset-bottom)' }}
       >
         <Tab value="project" label="Project" sx={{ minHeight: 44, minWidth: 0 }} />
         <Tab value="document" label={selectionTitle(selection, bundle)} sx={{ minHeight: 44, minWidth: 0 }} />

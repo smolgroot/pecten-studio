@@ -22,6 +22,7 @@ import { DropZone, PictureSection, usePicture } from './picture.tsx'
 import type { Source } from './picture.tsx'
 import { PixelCanvas, Range, Section, canvasPng, checkerboard, downloadBlob, rgbaCanvas } from './toolkit.tsx'
 import { Divider, GridOverlay, ToolButton, Viewport } from './views.tsx'
+import { colours } from '../colours.ts'
 
 // ---------------------------------------------------------------------------------------
 // Options
@@ -208,7 +209,7 @@ function StrokeSection({ options, set }: { options: PixelArtOptions; set: Setter
         <Field label=""><Checkbox checked={options.outlineCorners} onChange={(outlineCorners) => set({ outlineCorners })}>Round the corners too (8 neighbours)</Checkbox></Field>
         <Field label="Colour">
           <Checkbox checked={options.outlineAuto} onChange={(outlineAuto) => set({ outlineAuto })}>Shade of the shape</Checkbox>
-          <input type="color" aria-label="Stroke colour" value={options.outlineColour} disabled={off || options.outlineAuto} onChange={(event) => set({ outlineColour: event.target.value })} style={{ width: ui(22), height: ui(22), padding: 0, border: '1px solid #3a3a3a', background: 'none', flexShrink: 0, opacity: off || options.outlineAuto ? 0.4 : 1 }} />
+          <input type="color" aria-label="Stroke colour" value={options.outlineColour} disabled={off || options.outlineAuto} onChange={(event) => set({ outlineColour: event.target.value })} style={{ width: ui(22), height: ui(22), padding: 0, border: `1px solid ${colours.edge}`, background: 'none', flexShrink: 0, opacity: off || options.outlineAuto ? 0.4 : 1 }} />
         </Field>
         <Range label="Inner lines" value={options.inner} min={0} max={100} step={5} disabled={off} onChange={(inner) => set({ inner })} />
         <Field label=""><Typography variant="body2" color="text.secondary">Strokes go where shapes meet transparency, so a picture on a plain background needs “Remove the background”. Inner lines darken strong colour edges inside shapes.</Typography></Field>

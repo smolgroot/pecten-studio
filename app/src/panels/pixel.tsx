@@ -31,6 +31,8 @@ import { useStudio } from '../store.ts'
 import { BAR, ui } from '../theme.ts'
 import { ImageBudgetReadout } from './budget.tsx'
 import { Divider, Message, ToolButton, Viewport } from './views.tsx'
+import { alpha } from '@mui/material/styles'
+import { colours as chrome } from '../colours.ts'
 
 type Tool = 'pencil' | 'eraser' | 'line' | 'rect' | 'rectFill' | 'ellipse' | 'fill' | 'pick' | 'pan'
 type Rgba = readonly [number, number, number, number]
@@ -226,7 +228,7 @@ const Swatches = memo(function Swatches({ title, colours, chosen, onPick }: { ti
 function ColourPicker({ colour, onChange }: { colour: string; onChange: (hex: string) => void }) {
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-      <input type="color" aria-label="Colour" value={colour} onChange={(event) => onChange(event.target.value)} style={{ width: ui(26), height: ui(22), padding: 0, border: '1px solid #3a3a3a', background: 'none', cursor: 'pointer' }} />
+      <input type="color" aria-label="Colour" value={colour} onChange={(event) => onChange(event.target.value)} style={{ width: ui(26), height: ui(22), padding: 0, border: `1px solid ${chrome.edge}`, background: 'none', cursor: 'pointer' }} />
       <Box sx={{ width: ui(64) }}>
         <TextInput label="Colour as hex" value={colour} onCommit={(value) => isHex(value.startsWith('#') ? value : `#${value}`) && onChange((value.startsWith('#') ? value : `#${value}`).toLowerCase())} />
       </Box>
@@ -550,13 +552,13 @@ export function PixelEditor({ path }: { path: string }) {
             >
               <canvas ref={canvas} width={img.width} height={img.height} className="pixelated" style={{ width: '100%', height: '100%', display: 'block' }} />
               {showGrid && zoom >= 4 && <Grid step={zoom} colour="rgba(255,255,255,0.12)" />}
-              {showTiles && <Grid step={TILE * zoom} colour="rgba(76,159,254,0.35)" />}
+              {showTiles && <Grid step={TILE * zoom} colour={alpha(chrome.focus, 0.35)} />}
               <Box ref={hover} sx={{ position: 'absolute', display: 'none', pointerEvents: 'none', outline: '1px solid #fff', boxShadow: '0 0 0 1px #000', mixBlendMode: 'difference' }} />
             </Box>
           )}
         </Viewport>
       </Box>
-      <Box sx={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 0.75, px: 2, py: 1, minHeight: BAR.tool, borderTop: '1px solid #111', bgcolor: 'background.default', maxHeight: ui(120), overflow: 'auto' }}>
+      <Box sx={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 0.75, px: 2, py: 1, minHeight: BAR.tool, borderTop: 1, borderColor: 'divider', bgcolor: 'background.default', maxHeight: ui(120), overflow: 'auto' }}>
         <Swatches title="Recent" colours={recent} chosen={colour} onPick={pick} />
         <Swatches title="In image" colours={colours.slice(0, 64)} chosen={colour} onPick={pick} />
         <Swatches title="Starter" colours={STARTER} chosen={colour} onPick={pick} />

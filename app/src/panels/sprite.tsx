@@ -21,6 +21,8 @@ import { ui } from '../theme.ts'
 import { UndoButtons } from './common.tsx'
 import { Heading, rowSx } from './room.tsx'
 import { Divider, GridOverlay, Message, ToolButton, Viewport, useImage } from './views.tsx'
+import { alpha } from '@mui/material/styles'
+import { colours } from '../colours.ts'
 
 type Animation = Sprite['animations'][number]
 
@@ -104,7 +106,7 @@ function Preview({ sprite, image, animation, still, playing, showGuides }: { spr
   const hitbox = sprite.hitbox
   return (
     <Box sx={{ p: 2 }}>
-      <Box sx={{ display: 'grid', placeItems: 'center', minHeight: ui(120), bgcolor: '#161616', border: '1px solid #111', overflow: 'auto', p: 2 }}>
+      <Box sx={{ display: 'grid', placeItems: 'center', minHeight: ui(120), bgcolor: 'background.sunken', border: 1, borderColor: 'divider', overflow: 'auto', p: 2 }}>
         <Box className="checker" sx={{ position: 'relative', width: width * zoom, height: height * zoom, flexShrink: 0 }}>
           <canvas ref={canvas} width={width} height={height} className="pixelated" style={{ width: '100%', height: '100%', display: 'block' }} />
           {showGuides && hitbox && (
@@ -191,7 +193,7 @@ export function SpriteEditor({ id }: { id: string }) {
               sx={{ position: 'relative', width: image.width * zoom, height: image.height * zoom, cursor: 'pointer' }}
             >
               <img src={image.src} alt={sprite.name} draggable={false} className="pixelated" style={{ width: '100%', height: '100%', display: 'block' }} />
-              <GridOverlay stepX={width * zoom} stepY={height * zoom} colour="rgba(76,159,254,0.6)" />
+              <GridOverlay stepX={width * zoom} stepY={height * zoom} colour={alpha(colours.focus, 0.6)} />
               {!animation && (() => {
                 const at = frameRect(sprite, image, still)
                 return <Box sx={{ position: 'absolute', pointerEvents: 'none', left: at.x * zoom, top: at.y * zoom, width: width * zoom, height: height * zoom, outline: '2px solid #fff' }} />
@@ -201,7 +203,7 @@ export function SpriteEditor({ id }: { id: string }) {
         </Viewport>
       </Box>
 
-      <Box sx={{ width: { xs: '100%', md: ui(300) }, flexShrink: 0, overflow: 'auto', borderLeft: { md: '1px solid #111' }, borderTop: { xs: '1px solid #111', md: 'none' }, maxHeight: { xs: '55%', md: 'none' } }}>
+      <Box sx={{ width: { xs: '100%', md: ui(300) }, flexShrink: 0, overflow: 'auto', borderLeft: { md: 1 }, borderTop: { xs: 1, md: 0 }, borderColor: 'divider', maxHeight: { xs: '55%', md: 'none' } }}>
         <Heading>Preview</Heading>
         <Preview sprite={sprite} image={image} animation={animation} still={still} playing={playing} showGuides={showGuides} />
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, px: 2, pb: 1 }}>

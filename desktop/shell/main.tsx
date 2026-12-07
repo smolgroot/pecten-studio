@@ -20,6 +20,7 @@ import logo from '../../app/public/logo.png'
 import { theme } from '../../app/src/theme.ts'
 import { TAB_BAR_HEIGHT } from '../src/protocol.ts'
 import type { BuildMarker, PageStatus, ShellBridge, ShellState, TabState } from '../src/protocol.ts'
+import { colours } from '../../app/src/colours.ts'
 
 const pecten = (window as unknown as { pecten: ShellBridge }).pecten
 
@@ -48,8 +49,8 @@ function ProjectTab({ tab, active }: { tab: TabState; active: boolean }) {
         sx={{
           height: '100%', minWidth: 110, maxWidth: 220, flex: '0 1 auto', display: 'flex', alignItems: 'center', gap: 1, pl: 2, pr: 1, cursor: 'default', userSelect: 'none',
           bgcolor: active ? 'background.default' : 'transparent', color: active ? 'text.primary' : 'text.secondary',
-          borderRight: 1, borderColor: 'divider', boxShadow: active ? 'inset 0 2px 0 #4c9ffe' : 'none',
-          '&:hover': { color: 'text.primary' }, '&:focus-visible': { outline: '1px solid #4c9ffe', outlineOffset: -1 },
+          borderRight: 1, borderColor: 'divider', boxShadow: active ? `inset 0 2px 0 ${colours.focus}` : 'none',
+          '&:hover': { color: 'text.primary' }, '&:focus-visible': { outline: '1px solid', outlineColor: 'focus', outlineOffset: -1 },
         }}
       >
         {marker && <Box aria-label={label} role="img" sx={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, bgcolor: marker.colour }} />}
@@ -112,7 +113,7 @@ function PageStatusBar({ page }: { page: PageStatus }) {
 function TabBar({ state }: { state: ShellState }) {
   const page = state.tabs.find((tab) => tab.root === state.active)?.page
   return (
-    <Box component="header" sx={{ height: TAB_BAR_HEIGHT, flexShrink: 0, display: 'flex', alignItems: 'stretch', bgcolor: '#141414', borderBottom: 1, borderColor: 'divider', overflow: 'hidden' }}>
+    <Box component="header" sx={{ height: TAB_BAR_HEIGHT, flexShrink: 0, display: 'flex', alignItems: 'stretch', bgcolor: 'background.bar', borderBottom: 1, borderColor: 'divider', overflow: 'hidden' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, flexShrink: 0, borderRight: 1, borderColor: 'divider' }}>
         <Box component="img" src={logo} alt="" sx={{ height: TAB_BAR_HEIGHT - 16, width: 'auto', imageRendering: 'pixelated' }} />
         <Typography noWrap sx={{ fontWeight: 700, letterSpacing: 0.4 }}>Pecten Studio</Typography>

@@ -5,6 +5,7 @@ import Typography from '@mui/material/Typography'
 import { useEffect, useId, useState } from 'react'
 import type { ReactNode } from 'react'
 import { BAR, ui } from './theme.ts'
+import { colours } from './colours.ts'
 
 const controlSx = {
   width: '100%',
@@ -14,11 +15,12 @@ const controlSx = {
   font: 'inherit',
   fontSize: ui(12),
   color: 'text.primary',
-  bgcolor: '#191919',
-  border: '1px solid #3a3a3a',
+  bgcolor: 'background.field',
+  border: 1,
+  borderColor: 'edge',
   borderRadius: '3px',
   outline: 'none',
-  '&:focus': { borderColor: 'primary.main' },
+  '&:focus': { borderColor: 'focus' },
   '&:disabled': { opacity: 0.5 },
 } as const
 
@@ -137,7 +139,7 @@ export function Checkbox({ checked, onChange, children }: { checked: boolean; on
   const id = useId()
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minHeight: BAR.input }}>
-      <input id={id} type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} style={{ margin: 0, width: ui(13), height: ui(13), accentColor: '#4c9ffe' }} />
+      <input id={id} type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} style={{ margin: 0, width: ui(13), height: ui(13), accentColor: colours.focus }} />
       <Typography component="label" htmlFor={id}>{children}</Typography>
     </Box>
   )

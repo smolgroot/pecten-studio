@@ -14,6 +14,7 @@ import { useEditor } from '../editor.ts'
 import { Field, SelectInput } from '../fields.tsx'
 import { useStudio } from '../store.ts'
 import { useImage } from './views.tsx'
+import { colours } from '../colours.ts'
 
 /** Where a marker is drawn, in room pixels: the sprite's frame placed by its anchor, else a tile-sized square standing on the entity's position. */
 export function markerBox(x: number, y: number, sprite: Sprite | undefined): { left: number; top: number; width: number; height: number } {
@@ -44,7 +45,7 @@ export function EntityMarker({ x, y, type, sprite, zoom, selected, interactive, 
   const sheet = useImage(sprite && sprite.image.toLowerCase().endsWith('.png') ? sprite.image : undefined)
   const drawn = sprite && sheet && sheet !== 'error'
   const box = markerBox(x, y, drawn ? sprite : undefined)
-  const outline = selected ? '2px solid #fff' : pick ? '2px solid #4c9ffe' : broken ? '2px dashed #e5484d' : drawn ? 'none' : '1px solid rgba(255,255,255,0.8)'
+  const outline = selected ? '2px solid #fff' : pick ? `2px solid ${colours.focus}` : broken ? `2px dashed ${colours.error}` : drawn ? 'none' : '1px solid rgba(255,255,255,0.8)'
   return (
     <Box
       title={broken ? `${label}: ${broken}` : label}
@@ -131,7 +132,7 @@ export function RefLines({ room, links, types, sprites, zoom, selected, pointer,
         {picking && (() => {
           const from = scaled(middle({ x: picking.x, y: picking.y }, spriteOf(picking)))
           const to = scaled(pointer)
-          return <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke="#4c9ffe" strokeWidth={2} strokeDasharray="4 3" />
+          return <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke={colours.focus} strokeWidth={2} strokeDasharray="4 3" />
         })()}
       </svg>
       {/* The name of the room another entity is in, at the end of its arrow: it opens that room. */}

@@ -69,7 +69,7 @@ export function AudioEditor() {
     player.current = new window.Audio(fileUrl(path, revision))
     void player.current.play()
   }
-  const cell = { px: 2, py: 0.75, borderBottom: '1px solid #1c1c1c', minWidth: 0 } as const
+  const cell = { px: 2, py: 0.75, borderBottom: 1, borderColor: 'divider', minWidth: 0 } as const
 
   return (
     <Box sx={{ height: '100%', overflow: 'auto' }}>

@@ -16,6 +16,8 @@ import { UndoButtons } from './common.tsx'
 import { CreateDialog, freeSpot } from './create.tsx'
 import { BackgroundPicture, decodeRoom } from './room.tsx'
 import { Divider, GridOverlay, Message, ToolButton, Viewport, useImage } from './views.tsx'
+import { alpha } from '@mui/material/styles'
+import { colours } from '../colours.ts'
 
 // A screen on the map keeps the GBA's 3:2 shape.
 const CELL_W = 24
@@ -135,7 +137,7 @@ export function WorldEditor() {
   return (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       {unplaced.length > 0 && (
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1, flexWrap: 'wrap', borderBottom: '1px solid #111' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, py: 1, flexWrap: 'wrap', borderBottom: 1, borderColor: 'divider' }}>
           <Typography variant="body2" color="text.secondary">Not on the map:</Typography>
           {unplaced.map(([id, room]) => (
             <Button key={id} variant="outlined" startIcon={<AddIcon />} onClick={() => place(id)}>{room.name}</Button>
@@ -172,7 +174,7 @@ export function WorldEditor() {
             }
             return (
               <Box
-                sx={{ position: 'relative', width: (right - left) * CELL_W * zoom, height: (bottom - top) * CELL_H * zoom, bgcolor: '#1c1c1c' }}
+                sx={{ position: 'relative', width: (right - left) * CELL_W * zoom, height: (bottom - top) * CELL_H * zoom, bgcolor: 'background.default' }}
                 onPointerDown={(event) => event.target === event.currentTarget && setChosen(null)}
                 onDoubleClick={(event) => {
                   // An empty screen asks for a new room there.
@@ -205,9 +207,9 @@ export function WorldEditor() {
                         height: p.doc.height * CELL_H * zoom,
                         p: 0,
                         border: chosen === p.room ? '2px solid #fff' : '1px solid',
-                        borderColor: chosen === p.room ? '#fff' : isStart ? 'primary.main' : '#6a6a6a',
+                        borderColor: chosen === p.room ? '#fff' : isStart ? 'primary.main' : 'edge',
                         // Under a preview, a tint would read as the colour of the room's empty cells.
-                        bgcolor: previews ? '#222' : isStart ? 'rgba(76,159,254,0.25)' : '#3a3a3a',
+                        bgcolor: previews ? 'background.sunken' : isStart ? alpha(colours.focus, 0.25) : 'divider',
                         color: 'text.primary',
                         font: 'inherit',
                         overflow: 'hidden',
@@ -215,7 +217,7 @@ export function WorldEditor() {
                         touchAction: 'none',
                         zIndex: drag?.room === p.room ? 1 : 0,
                         opacity: drag?.room === p.room ? 0.85 : 1,
-                        '&:focus-visible': { outline: '2px solid #4c9ffe' },
+                        '&:focus-visible': { outline: '2px solid', outlineColor: 'focus' },
                       }}
                     >
                       {previews ? (
