@@ -501,7 +501,8 @@ function PianoRoll({ path, midi }: { path: string; midi: MidiFile }) {
               cancelAnimationFrame(frame.current)
               frame.current = requestAnimationFrame(() => paint.current())
             }}
-            sx={{ position: 'absolute', inset: 0, overflow: 'auto', bgcolor: 'background.sunken', '&:focus-visible': { outline: '1px solid', outlineColor: 'primary.main', outlineOffset: -1 } }}
+            data-focus-inset
+            sx={{ position: 'absolute', inset: 0, overflow: 'auto', bgcolor: 'background.sunken' }}
           >
             <Box sx={{ width: contentWidth, height: contentHeight, minWidth: '100%', minHeight: '100%' }}>
               <canvas

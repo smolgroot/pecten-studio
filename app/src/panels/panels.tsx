@@ -128,7 +128,8 @@ function SectionStack({ sections }: { sections: SectionDef[] }) {
                 onClick={() => setCollapsed(title, isOpen)}
                 aria-expanded={isOpen}
                 aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${title}`}
-                sx={{ flex: 1, justifyContent: 'flex-start', px: 1, py: 1, minWidth: 0, '&:focus-visible': { outline: '1px solid', outlineColor: 'primary.main', outlineOffset: -1 } }}
+                data-focus-inset
+                sx={{ flex: 1, justifyContent: 'flex-start', px: 1, py: 1, minWidth: 0 }}
               >
                 {isOpen ? <ExpandMoreIcon fontSize="small" sx={{ color: 'text.secondary' }} /> : <ChevronRightIcon fontSize="small" sx={{ color: 'text.secondary' }} />}
                 <Typography variant="caption" component="h2" sx={{ pl: 0.5, m: 0, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.6 }}>

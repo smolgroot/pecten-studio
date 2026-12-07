@@ -41,7 +41,6 @@ body { overflow: hidden; overscroll-behavior: none; }
 }
 .dockview-theme-dark .dv-tab .dv-default-tab-action { border-radius: 4px; }
 .dockview-theme-dark .dv-tab .dv-default-tab-action:hover { border-radius: 4px; background-color: rgba(255, 255, 255, 0.14); }
-.dockview-theme-dark .dv-tab:focus-visible { outline: 2px solid var(--studio-focus); outline-offset: -2px; }
 /* Panels and groups get softly rounded corners too. */
 .dockview-theme-dark .dv-groupview { border-radius: 6px; overflow: hidden; border: 1px solid var(--studio-divider); }
 

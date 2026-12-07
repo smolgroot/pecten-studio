@@ -122,7 +122,7 @@ export function EntitiesPage({ selection }: { selection: Selection }) {
             tabIndex={types.length ? 0 : -1}
             aria-activedescendant={shown ? `entity-type-${shown.id}` : undefined}
             onKeyDown={onKey}
-            sx={{ flex: 1, minHeight: 0, overflow: 'auto', outline: 'none', '&:focus-visible [aria-selected=true]': { outline: '1px solid', outlineColor: 'primary.main', outlineOffset: -1 } }}
+            sx={{ flex: 1, minHeight: 0, overflow: 'auto' }}
           >
             {types.map((type) => {
               const selected = type === shown
