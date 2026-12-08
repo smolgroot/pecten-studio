@@ -15,7 +15,7 @@ From a checkout, `pecten-studio` is `node <this repo>/server/src/cli.ts`.
 
 ## Building
 
-`pecten-studio build` runs the dev build command from [Project settings](./project-settings), or the release one with `--release`, and prints its output. With `--json` the build's output goes to stderr, and stdout gets one object with `ok`, `mode`, `command`, `exitCode`, `seconds`, `log` and `rom`. `rom` is null when there is no ROM at the configured path; otherwise it has the `path`, `size` and `modified` time, and `data`: `{ used, capacity }`, the bytes of level data in the ROM's [data section](../reference/data-section) and the room it has, or null when the game does not read its level data from the ROM. These are the numbers the [Build panel](./build-and-play#level-data-use) shows.
+`pecten-studio build` runs the dev build command from [Project settings](./project-settings), or the release one with `--release`, and prints its output. With `--json` the build's output goes to stderr, and stdout gets one object with `ok`, `mode`, `command`, `exitCode`, `seconds`, `log` and `rom`. `rom` is null when there is no ROM at the configured path; otherwise it has the `path`, `size` and `modified` time, and `data`: `{ used, capacity }`, the bytes of level data in the ROM's [data section](../reference/data-section) and the room it has, or null when the game does not read its level data from the ROM. It also has `breakdown`: `{ graphics, levels, music, code }`, the bytes of the ROM by what they hold, or null for a ROM built with crates that do not record them. These are the numbers the [Build panel](./build-and-play#rom-size) shows.
 
 ## Patching the ROM
 

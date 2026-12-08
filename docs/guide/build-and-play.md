@@ -17,9 +17,26 @@ Output is streamed live. A failed build is marked and its exit code shown; a suc
 
 The same builds can be run from the command line; see [Command line and MCP](./agents).
 
+### ROM size {#rom-size}
+
+Under the buttons, the panel says for each built ROM how large it is and where the bytes go:
+
+> dev ROM · 100 KB: graphics 25 KB (25%), levels 5 KB (5%), music and sound 50 KB (50%), code and other 20 KB (20%)
+
+| Part | What it counts |
+| --- | --- |
+| **graphics** | Tiles, palettes and maps of the tilesets, backgrounds and sprites. |
+| **levels** | The [level data section](../reference/data-section): rooms, collision, entities and the room it has to grow. |
+| **music and sound** | Tracks, with their samples and patterns, and sound effects. |
+| **code and other** | Everything else: the game's code, agb and its data. |
+
+The numbers are what your files take once converted. A file the game never uses may be left out of the ROM and is still counted.
+
+The line updates after each build. A game whose copy of the studio's crates is older than this breakdown has no line.
+
 ### Level data use {#level-data-use}
 
-Under the buttons, the panel has one line for each built ROM, saying how much of its [data section](../reference/data-section) the level data uses:
+Below that, the panel has one line for each built ROM, saying how much of its [data section](../reference/data-section) the level data uses:
 
 > dev ROM · level data 10,700 of 14,796 bytes (72%), 4,096 free
 

@@ -17,6 +17,7 @@ pub mod behaviours;
 mod image;
 mod model;
 mod refs;
+mod romsize;
 
 #[cfg(test)]
 #[path = "../fixture/src/declarations.rs"]
@@ -285,6 +286,8 @@ pub fn generate(options: &Options) -> Result<Report, Error> {
 
     // Tilesets: tiles and palettes for drawing, and each tile's collision class for the rooms.
     let mut gfx = String::new();
+    // Bytes of tiles, palettes and map cells, for the ROM's size record.
+    let mut graphics_bytes = 0;
     let mut tile_classes: Vec<Vec<u8>> = Vec::new();
     let mut tile_counts: Vec<usize> = Vec::new();
     let mut tileset_palettes: Vec<usize> = Vec::new();
@@ -315,6 +318,7 @@ pub fn generate(options: &Options) -> Result<Report, Error> {
         }
         write(&format!("tileset_{id}.4bpp"), &tiles.data, &mut problems);
         write(&format!("tileset_{id}.palettes"), &tiles.tile_palettes, &mut problems);
+        graphics_bytes += tiles.data.len() + tiles.tile_palettes.len() + size_of_val(&tiles.palettes[..]);
         summary.push(format!("tileset {id}: {} tiles, {} of 16 palettes", tiles.count(), tiles.palettes.len()));
         let _ = write!(
             gfx,
@@ -358,6 +362,7 @@ pub fn generate(options: &Options) -> Result<Report, Error> {
         write(&format!("background_{index}.4bpp"), &tiles.data, &mut problems);
         write(&format!("background_{index}.palettes"), &tiles.tile_palettes, &mut problems);
         write(&format!("background_{index}.cells"), &cells, &mut problems);
+        graphics_bytes += tiles.data.len() + tiles.tile_palettes.len() + size_of_val(&tiles.palettes[..]) + cells.len();
         summary.push(format!("background {file}: {}x{} tiles, {} distinct, {} palettes", picture.cols, picture.rows, tiles.count(), tiles.palettes.len()));
         let _ = write!(
             gfx,
@@ -597,6 +602,8 @@ pub fn generate(options: &Options) -> Result<Report, Error> {
         };
         let palette_name = shared.map_or(format!("SPRITE_{index}_PALETTE"), |n| format!("SHARED_PALETTE_{n}"));
         write(&format!("sprite_{id}.4bpp"), &sheet.data, &mut problems);
+        // A shared palette is counted once, after the sheets.
+        graphics_bytes += sheet.data.len() + if shared.is_some() { 0 } else { size_of_val(&sheet.palette) };
         let frame_bytes = (width / image::TILE * (height / image::TILE)) as usize * image::TILE_BYTES;
         let mut animations = Vec::new();
         for animation in &sprite.animations {
@@ -641,6 +648,8 @@ pub fn generate(options: &Options) -> Result<Report, Error> {
             }
         })
         .collect();
+
+    graphics_bytes += shared_palettes.len() * size_of::<[u16; 16]>();
 
     // Music and sound effects go through agb's own converters.
     let mut track_rows = Vec::new();
@@ -902,6 +911,10 @@ pub mod gfx {{
 {sprite_items}
     /// The sprite of each entity type that has one, in the order of `data::EntityKind`.
     pub static ENTITY_SPRITES: [Option<&SpriteSheet>; {kind_count}] = [{entity_sprites}];
+
+    /// What the graphics take in the ROM, for the studio.
+    #[used]
+    static ROM_SIZE: pecten_studio_rt::romsize::Record = pecten_studio_rt::romsize::Record::new(pecten_studio_rt::romsize::GRAPHICS, {graphics_bytes});
 }}
 "#,
         tileset_count = tileset_rows.len(),
@@ -931,12 +944,13 @@ pub mod audio {{
     /// Sound effect indices in [`SFX`].
     pub mod sfx {{
 {sfx_consts}    }}
-}}
+{size_record}}}
 "#,
         track_count = track_rows.len(),
         track_rows = track_rows.iter().map(|row| format!("        {row},\n")).collect::<String>(),
         track_consts = indexed(&mut docs.audio.tracks.iter().map(|t| &t.id), "usize"),
         sfx_count = sfx_rows.len(),
+        size_record = romsize::audio_record(docs.audio.sfx.iter().map(|s| romsize::wav_bytes(&options.project.join(&s.file))).sum()),
         sfx_rows = sfx_rows.iter().map(|row| format!("        {row},\n")).collect::<String>(),
         sfx_consts = indexed(&mut docs.audio.sfx.iter().map(|s| &s.id), "usize"),
     );
@@ -1136,16 +1150,6 @@ mod tests {
         assert!(section[used..].iter().all(|&b| b == 0));
 
         // A project that sets its own reserve.
-        fn copy(from: &Path, to: &Path) {
-            fs::create_dir_all(to).unwrap();
-            for entry in fs::read_dir(from).unwrap().map(Result::unwrap) {
-                if entry.file_type().unwrap().is_dir() {
-                    copy(&entry.path(), &to.join(entry.file_name()))
-                } else {
-                    fs::copy(entry.path(), to.join(entry.file_name())).map(|_| ()).unwrap()
-                }
-            }
-        }
         let project = dir.join("project");
         copy(&fixture, &project);
         let mut json: Value = serde_json::from_str(&fs::read_to_string(project.join("studio/project.json")).unwrap()).unwrap();
@@ -1158,6 +1162,49 @@ mod tests {
         let (used, capacity) = header(&section);
         assert_eq!(capacity, (used + 10000).next_multiple_of(4));
         assert!(report.summary.iter().any(|line| line == &format!("data section: {used} bytes, {} more reserved", capacity - used)), "{:?}", report.summary);
+        fs::remove_dir_all(dir).ok();
+    }
+
+    fn copy(from: &Path, to: &Path) {
+        fs::create_dir_all(to).unwrap();
+        for entry in fs::read_dir(from).unwrap().map(Result::unwrap) {
+            if entry.file_type().unwrap().is_dir() {
+                copy(&entry.path(), &to.join(entry.file_name()))
+            } else {
+                fs::copy(entry.path(), to.join(entry.file_name())).map(|_| ()).unwrap()
+            }
+        }
+    }
+
+    /// The studio's size breakdown reads these records out of the ROM.
+    #[test]
+    fn records_what_graphics_and_sound_take() {
+        let dir = std::env::temp_dir().join(format!("pecten-studio-build-sizes-{}", std::process::id()));
+        let project = dir.join("project");
+        copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("fixture"), &project);
+        // A mono 8-bit WAV of 5 samples, with an odd-sized chunk before them.
+        let mut wav = b"RIFF\0\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x40\x1f\0\0\x01\0\x08\0".to_vec();
+        wav.extend_from_slice(b"note\x03\0\0\0abc\0data\x05\0\0\0\x80\x80\x80\x80\x80\0");
+        fs::write(project.join("assets/blip.wav"), wav).unwrap();
+        let audio = r#"{ "version": 1, "tracks": [{ "id": "theme", "name": "Theme", "file": "assets/theme.xm", "format": "xm" }], "sfx": [{ "id": "blip", "name": "Blip", "file": "assets/blip.wav" }] }"#;
+        fs::write(project.join("studio/audio.json"), audio).unwrap();
+        let out = dir.join("out");
+        generate(&Options { project, out: out.clone(), behaviours: crate::fixture_declarations::DECLARATIONS.to_vec() })
+            .unwrap_or_else(|error| panic!("{error}"));
+
+        let gfx = fs::read_to_string(out.join("studio_gfx.rs")).unwrap();
+        let converted: u64 = fs::read_dir(&out)
+            .unwrap()
+            .map(Result::unwrap)
+            .filter(|entry| entry.path().extension().is_some_and(|e| e == "4bpp" || e == "palettes" || e == "cells"))
+            .map(|entry| entry.metadata().unwrap().len())
+            .sum();
+        // Every colour in the module is 2 bytes of a palette.
+        let bytes = converted + 2 * gfx.matches("Rgb15::new(").count() as u64;
+        assert!(gfx.contains(&format!("Record::new(pecten_studio_rt::romsize::GRAPHICS, {bytes});")), "{bytes} in {gfx}");
+
+        let audio = fs::read_to_string(out.join("studio_audio.rs")).unwrap();
+        assert!(audio.contains("Record::new(pecten_studio_rt::romsize::MUSIC, 5 + tracks_bytes(&TRACKS));"), "{audio}");
         fs::remove_dir_all(dir).ok();
     }
 

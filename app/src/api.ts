@@ -1,4 +1,4 @@
-import type { ArtCosts, DocKind, Documents, Problem } from '@pecten-studio/core'
+import type { ArtCosts, DocKind, Documents, Problem, RomBreakdown } from '@pecten-studio/core'
 import type { AgentAction } from '../../desktop/src/protocol.ts'
 
 export interface AssetFile {
@@ -21,6 +21,8 @@ export interface RomInfo {
   modified: number
   /** Bytes of the level data section in use and its capacity; null if the ROM has none. */
   data: { used: number; capacity: number } | null
+  /** Where the ROM's bytes go; null if it was built without size records. */
+  breakdown: RomBreakdown | null
 }
 export interface BuildStatus {
   running: boolean
