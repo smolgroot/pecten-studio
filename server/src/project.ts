@@ -3,9 +3,10 @@ import { existsSync, realpathSync } from 'node:fs'
 import { mkdir, readFile, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { AGENTS_FILE, SKILL_FILE, agentsGuide, claudeSkill, mcpServerEntry } from './agents.ts'
+import { AudioSizeCache } from './audiosizes.ts'
 import { buildDiagnostics } from './diagnostics.ts'
 import { AssetPath, GAME_BEHAVIOURS_FILE, GameBehaviours, Id, MULTI_DOCS, SINGLE_DOCS, STUDIO_DIR, artKey, artLookup, backgroundCost, docPath, newProject, schemaFor, tilesetCost, validateProject, withBuildProblems } from '@pecten-studio/core'
-import type { ArtCosts, ArtResult, ArtUse, DocKind, Documents, MultiKind, Problem, SheetSizes, SingleKind } from '@pecten-studio/core'
+import type { ArtCosts, ArtResult, ArtUse, AudioSizes, DocKind, Documents, MultiKind, Problem, SheetSizes, SingleKind } from '@pecten-studio/core'
 import { PNG } from 'pngjs'
 
 export class HttpError extends Error {
@@ -31,6 +32,8 @@ export interface Bundle {
   assets: AssetFile[]
   /** Tiles and palettes of the tileset and background images, for the editors' budgets. */
   art: ArtCosts
+  /** What each track and sound effect takes in the ROM, for the Audio page. */
+  audioSizes: AudioSizes
   /** Sizes of the sprite sheet images, for the rooms' sprite budgets. */
   sheets: SheetSizes
 }
@@ -47,6 +50,8 @@ export class ProjectFolder {
 
   /** Tile and palette costs of the images, kept until the file changes: decoding every PNG on each load would be slow. */
   private costs = new Map<string, { stamp: string; tileset?: ArtResult; background?: ArtResult }>()
+
+  private audio = new AudioSizeCache()
 
   constructor(root: string) {
     this.root = realpathSync(path.resolve(root))
@@ -175,7 +180,7 @@ export class ProjectFolder {
     const art = await this.artCosts(docs)
     const sheets = await this.sheetSizes(docs)
     problems.push(...validateProject(docs, exists, artLookup(art), sheets))
-    return { folder: path.basename(this.root), initialised, docs, problems: withBuildProblems(problems, await buildDiagnostics(this)), assets, art, sheets }
+    return { folder: path.basename(this.root), initialised, docs, problems: withBuildProblems(problems, await buildDiagnostics(this)), assets, art, sheets, audioSizes: await this.audio.sizes(docs.audio, (rel) => this.resolve(rel)) }
   }
 
   /** The game's own behaviours, which its build writes; none until a build of a game that has some. */
