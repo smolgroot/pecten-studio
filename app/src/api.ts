@@ -1,4 +1,5 @@
 import type { ArtCosts, DocKind, Documents, Problem } from '@pecten-studio/core'
+import type { AgentAction } from '../../desktop/src/protocol.ts'
 
 export interface AssetFile {
   path: string
@@ -57,7 +58,7 @@ export type BuildMessage =
   | { type: 'rom-patched'; status: BuildStatus }
 /** What a coding agent did through the studio's MCP endpoint, or asks the page to show. */
 export type AgentMessage =
-  | { type: 'agent'; tool: string; summary: string; failed: boolean }
+  | ({ type: 'agent' } & AgentAction)
   | { type: 'open'; selection: { kind: string; id?: string } }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {

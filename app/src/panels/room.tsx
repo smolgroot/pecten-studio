@@ -44,6 +44,8 @@ import { DimLevel, DimToggle } from './dim.tsx'
 import { EntityIdField, EntityMarker, RefInput, RefLines, commitRooms } from './entitymap.tsx'
 import { RoomBudgetReadout } from './budget.tsx'
 import { Divider, GridOverlay, Message, ToolButton, Viewport, useImage } from './views.tsx'
+import { alpha } from '@mui/material/styles'
+import { colours } from '../colours.ts'
 
 function EraserIcon() {
   return (
@@ -528,7 +530,7 @@ function Surface({ id, room, tileset, image, zoom, scroller, hover, setHover }: 
       <canvas ref={collisionCanvas} className="pixelated" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: showCollision ? 'block' : 'none' }} />
       {showGrid && zoom >= 2 && <GridOverlay stepX={cell} stepY={cell} colour="rgba(255,255,255,0.07)" />}
       {/* Screen boundaries: the units a room is sized in. */}
-      <GridOverlay stepX={SCREEN.width * zoom} stepY={SCREEN.height * zoom} colour="rgba(76,159,254,0.6)" />
+      <GridOverlay stepX={SCREEN.width * zoom} stepY={SCREEN.height * zoom} colour={alpha(colours.focus, 0.6)} />
       {showRefs && entityTypes && (
         <RefLines room={room} links={links} types={entityTypes} sprites={sprites} zoom={zoom} selected={editor.entity} pointer={pickDef ? pointer : null} width={cols * TILE} height={rows * TILE} />
       )}
@@ -555,7 +557,7 @@ function Surface({ id, room, tileset, image, zoom, scroller, hover, setHover }: 
         )
       })}
       {rect && (
-        <Box sx={{ position: 'absolute', pointerEvents: 'none', left: Math.min(rect.x0, rect.x1) * cell, top: Math.min(rect.y0, rect.y1) * cell, width: (Math.abs(rect.x1 - rect.x0) + 1) * cell, height: (Math.abs(rect.y1 - rect.y0) + 1) * cell, border: '1px solid #fff', bgcolor: 'rgba(76,159,254,0.25)' }} />
+        <Box sx={{ position: 'absolute', pointerEvents: 'none', left: Math.min(rect.x0, rect.x1) * cell, top: Math.min(rect.y0, rect.y1) * cell, width: (Math.abs(rect.x1 - rect.x0) + 1) * cell, height: (Math.abs(rect.y1 - rect.y0) + 1) * cell, border: '1px solid #fff', bgcolor: alpha(colours.focus, 0.25) }} />
       )}
       {hover && !rect && tool !== 'pan' && tool !== 'entity' && (
         <Box sx={{ position: 'absolute', pointerEvents: 'none', left: hover.cx * cell, top: hover.cy * cell, width: brushW * cell, height: brushH * cell, outline: '1px solid #fff', boxShadow: '0 0 0 2px rgba(0,0,0,0.6)' }} />
@@ -580,8 +582,8 @@ const rowSx = (selected: boolean) => ({
   px: 2,
   minHeight: { xs: BAR.touchRow, md: BAR.row },
   cursor: 'pointer',
-  bgcolor: selected ? 'rgba(76,159,254,0.22)' : 'transparent',
-  '&:hover': { bgcolor: selected ? 'rgba(76,159,254,0.28)' : 'rgba(255,255,255,0.05)' },
+  bgcolor: selected ? alpha(colours.focus, 0.22) : 'transparent',
+  '&:hover': { bgcolor: selected ? alpha(colours.focus, 0.28) : 'rgba(255,255,255,0.05)' },
 })
 
 function Heading({ children }: { children: React.ReactNode }) {
@@ -765,7 +767,7 @@ function TilePicker({ tileset }: { tileset: Tileset }) {
         >
           <img src={image.src} alt={tileset.name} draggable={false} className="pixelated" style={{ width: '100%', height: '100%', display: 'block' }} />
           <GridOverlay stepX={cell} stepY={cell} colour="rgba(255,255,255,0.1)" />
-          <Box sx={{ position: 'absolute', pointerEvents: 'none', left: stamp.x * cell, top: stamp.y * cell, width: stamp.w * cell, height: stamp.h * cell, outline: '2px solid #4c9ffe', boxShadow: '0 0 0 3px rgba(0,0,0,0.6)' }} />
+          <Box sx={{ position: 'absolute', pointerEvents: 'none', left: stamp.x * cell, top: stamp.y * cell, width: stamp.w * cell, height: stamp.h * cell, outline: `2px solid ${colours.focus}`, boxShadow: '0 0 0 3px rgba(0,0,0,0.6)' }} />
         </Box>
       </Box>
     </Box>

@@ -12,6 +12,7 @@ import type { BgLayer, LiveView, ObjEntry, TileArea, Video } from '@pecten-studi
 import { fileUrl } from '../api.ts'
 import { Checkbox } from '../fields.tsx'
 import { useStudio } from '../store.ts'
+import { colours } from '../colours.ts'
 
 export type VideoTab = 'tiles' | 'palettes' | 'backgrounds' | 'sprites'
 const TABS: [VideoTab, string][] = [['tiles', 'Tiles'], ['palettes', 'Palettes'], ['backgrounds', 'Backgrounds'], ['sprites', 'Sprites']]
@@ -62,7 +63,7 @@ function Picture({ rgba, width, height, zoom, label, onHover, outline }: { rgba:
     context.putImageData(new ImageData(new Uint8ClampedArray(rgba), width, height), 0, 0)
     if (outline) {
       // The screen's window over a background map, which may wrap around its edges.
-      context.strokeStyle = '#4c9ffe'
+      context.strokeStyle = colours.focus
       for (const dx of [0, -width]) for (const dy of [0, -height]) context.strokeRect(outline.x + dx + 0.5, outline.y + dy + 0.5, outline.w - 1, outline.h - 1)
     }
   }, [rgba, width, height, outline])
@@ -212,7 +213,7 @@ function SpritesView({ video, live, index, setInfo }: { video: Video; live: Live
       </Box>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
         {list.map((obj) => (
-          <Box key={obj.index} sx={{ border: '1px solid #333', p: 0.5, opacity: obj.shown ? 1 : 0.5 }}>
+          <Box key={obj.index} sx={{ border: 1, borderColor: 'divider', p: 0.5, opacity: obj.shown ? 1 : 0.5 }}>
             <Picture
               rgba={renderObj(video, obj)}
               width={obj.width}

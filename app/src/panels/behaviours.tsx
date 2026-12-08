@@ -61,7 +61,7 @@ export function TypeBehaviours({ type, onChange }: { type: EntityType; onChange:
         const name = behaviourLabel(use.id)
         const game = declaration && isGameBehaviour(declaration)
         return (
-          <Box key={use.id} sx={{ border: '1px solid #333', borderRadius: '3px', bgcolor: '#1c1c1c' }}>
+          <Box key={use.id} sx={{ border: 1, borderColor: 'divider', borderRadius: '3px', bgcolor: 'background.default' }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.5, pt: 0.75, pb: fields.length ? 0 : 0.75 }}>
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Typography>

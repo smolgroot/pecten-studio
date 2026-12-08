@@ -49,6 +49,7 @@ import { VideoViewer } from './videoview.tsx'
 import type { VideoTab } from './videoview.tsx'
 import { ControlsLegend, Divider, SHELLS, Shell, remember, remembered } from './playchrome.tsx'
 import type { ShellColour } from './playchrome.tsx'
+import { colours } from '../colours.ts'
 
 /** What the entity list reads a ROM with: its debug map and level data, or why it cannot. */
 interface Inspectable {
@@ -87,7 +88,7 @@ function BuildSetup() {
     setBusy(false)
   }
   return (
-    <Box sx={{ px: 2, py: 1, display: 'flex', flexDirection: 'column', gap: 1, borderBottom: '1px solid #111' }}>
+    <Box sx={{ px: 2, py: 1, display: 'flex', flexDirection: 'column', gap: 1, borderBottom: 1, borderColor: 'divider' }}>
       {!report.hasCrate && (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
           <Typography variant="body2" color="text.secondary">This folder has no game crate yet, so there is nothing to build.</Typography>
@@ -110,7 +111,7 @@ function DataUse({ roms }: { roms: Partial<Record<'dev' | 'release', RomInfo>> }
   const lines = (['dev', 'release'] as const).flatMap((mode) => (roms[mode] ? [{ mode, ...dataUseLine(mode, roms[mode].data) }] : []))
   if (!lines.length) return null
   return (
-    <Box sx={{ px: 2, py: 0.75, borderBottom: '1px solid #111' }}>
+    <Box sx={{ px: 2, py: 0.75, borderBottom: 1, borderColor: 'divider' }}>
       {lines.map((line) => (
         <Typography key={line.mode} variant="body2" color={line.warning ? 'warning.main' : 'text.secondary'} title={line.warning ? 'Little room is left: an edit that adds data may need a full build. Raise the level data reserve in Project settings, then build.' : undefined}>
           {line.text}
@@ -143,7 +144,7 @@ export function BuildPanel() {
   const failed = !!build && !build.running && !build.stopped && build.exitCode !== null && build.exitCode !== 0
   return (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, px: 2, py: 1, flexWrap: 'wrap', borderBottom: '1px solid #111' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, px: 2, py: 1, flexWrap: 'wrap', borderBottom: 1, borderColor: 'divider' }}>
         <Button variant="contained" disabled={!ready || build?.running} onClick={() => void runBuild('dev')}>Build dev</Button>
         <Button variant="outlined" disabled={!ready || build?.running} onClick={() => void runBuild('release')}>Build release</Button>
         <Button variant="outlined" color="error" startIcon={<StopIcon />} disabled={!build?.running} onClick={() => void stopBuild()}>Stop</Button>
@@ -155,7 +156,7 @@ export function BuildPanel() {
       <Box
         ref={output.ref}
         onScroll={output.onScroll}
-        sx={{ flex: 1, minHeight: 0, overflow: 'auto', p: 2, fontFamily: 'ui-monospace, Menlo, Consolas, monospace', fontSize: ui(11), whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', bgcolor: '#161616' }}
+        sx={{ flex: 1, minHeight: 0, overflow: 'auto', p: 2, fontFamily: 'ui-monospace, Menlo, Consolas, monospace', fontSize: ui(11), whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', bgcolor: 'background.sunken' }}
       >
         {build?.command && <Box sx={{ color: 'text.secondary' }}>$ {build.command}</Box>}
         {build?.log.map((line, i) => (
@@ -470,7 +471,7 @@ export function PlayView() {
     if (row && view.state === 'running') {
       // The selected one's box, outlined on the screen so a pick can be seen.
       const [x, y, w, h] = rowBox(row)
-      context2d.strokeStyle = '#4c9ffe'
+      context2d.strokeStyle = colours.focus
       context2d.strokeRect(x - view.camera.x + 0.5, y - view.camera.y + 0.5, Math.max(w - 1, 1), Math.max(h - 1, 1))
     }
   }
@@ -636,7 +637,7 @@ export function PlayView() {
     return <Message>No ROM has been built yet. Run “Build dev” in the Build panel; the ROM path is set in Project settings.</Message>
   }
   const state = !running ? 'Stopped' : paused ? 'Paused' : 'Running'
-  const stateColour = !running ? '#777' : paused ? '#f0b429' : '#5ee27a'
+  const stateColour = !running ? colours.textSecondary : paused ? colours.warning : colours.success
   const restartFresh = () => { startSpot.current = null; void start(rom) }
   const atOldest = paused && !!timeline && timeline.frame <= timeline.oldest
   const tip = (title: string, key?: string) => (key ? <>{title} <Box component="span" sx={{ opacity: 0.7 }}>({key})</Box></> : title)
@@ -658,29 +659,29 @@ export function PlayView() {
       />
       {!running && (
         <Box sx={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', bgcolor: 'rgba(0,0,0,.55)' }}>
-          <IconButton aria-label="Start the game" onClick={restartFresh} sx={{ width: 64, height: 64, bgcolor: 'primary.main', color: '#fff', '&:hover': { bgcolor: 'primary.dark' } }}>
+          <IconButton aria-label="Start the game" onClick={restartFresh} sx={{ width: 64, height: 64, bgcolor: 'primary.main', color: 'primary.contrastText', '&:hover': { bgcolor: 'primary.dark' } }}>
             <PlayArrowIcon sx={{ fontSize: 40 }} />
           </IconButton>
         </Box>
       )}
       {paused && (
-        <Box sx={{ position: 'absolute', top: 6, right: 6, px: 0.75, py: '1px', borderRadius: '4px', bgcolor: 'rgba(0,0,0,.7)', color: '#f0b429', fontSize: ui(10), fontWeight: 600, letterSpacing: 1, pointerEvents: 'none' }}>PAUSED</Box>
+        <Box sx={{ position: 'absolute', top: 6, right: 6, px: 0.75, py: '1px', borderRadius: '4px', bgcolor: 'rgba(0,0,0,.7)', color: 'warning.main', fontSize: ui(10), fontWeight: 600, letterSpacing: 1, pointerEvents: 'none' }}>PAUSED</Box>
       )}
     </Box>
   )
   return (
-    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', bgcolor: '#161616' }}>
+    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', bgcolor: 'background.sunken' }}>
       {/* Toolbar: run, transport, what is drawn, and the options behind the cog. */}
-      <Box role="toolbar" aria-label="Play controls" sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.5, py: 0.75, flexWrap: 'wrap', borderBottom: '1px solid #111', bgcolor: '#1c1c1c' }}>
+      <Box role="toolbar" aria-label="Play controls" sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.5, py: 0.75, flexWrap: 'wrap', borderBottom: 1, borderColor: 'divider', bgcolor: 'background.default' }}>
         <Button variant="contained" size="small" startIcon={running ? <RestartAltIcon /> : <PlayArrowIcon />} onClick={restartFresh}>{running ? 'Restart' : 'Play'}</Button>
         <Tooltip title="Reset the console: start again from power-on">
           <span><IconButton size="small" aria-label="Reset" disabled={!running} onClick={() => { startSpot.current = null; setRestarts((n) => n + 1); void start(rom) }}><RestartAltIcon fontSize="small" /></IconButton></span>
         </Tooltip>
         <Divider />
-        <Box sx={{ display: 'flex', alignItems: 'center', bgcolor: '#111', borderRadius: '16px', px: 0.5 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', bgcolor: 'background.bar', borderRadius: '16px', px: 0.5 }}>
           <Tooltip title={tip('Step back', ',')}><span><IconButton size="small" aria-label="Step back" disabled={!running || atOldest} onClick={() => control('back')}><SkipPreviousIcon fontSize="small" /></IconButton></span></Tooltip>
           <Tooltip title={tip(paused ? 'Resume' : 'Pause', 'P')}>
-            <span><IconButton size="small" aria-label={paused ? 'Resume' : 'Pause'} disabled={!running} onClick={() => control('pause')} sx={{ color: paused ? '#f0b429' : undefined }}>{paused ? <PlayArrowIcon /> : <PauseIcon />}</IconButton></span>
+            <span><IconButton size="small" aria-label={paused ? 'Resume' : 'Pause'} disabled={!running} onClick={() => control('pause')} sx={{ color: paused ? 'warning.main' : undefined }}>{paused ? <PlayArrowIcon /> : <PauseIcon />}</IconButton></span>
           </Tooltip>
           <Tooltip title={tip('Step', '.')}><span><IconButton size="small" aria-label="Step" disabled={!running} onClick={() => control('step')}><SkipNextIcon fontSize="small" /></IconButton></span></Tooltip>
         </Box>
@@ -704,7 +705,7 @@ export function PlayView() {
         <Tooltip title={showVideo ? 'Hide video memory' : 'Show video memory: tiles, palettes, background maps and sprites'}>
           <IconButton size="small" aria-label="Video memory" aria-pressed={showVideo} onClick={toggleVideo} sx={{ color: showVideo ? 'primary.main' : undefined }}><MemoryIcon fontSize="small" /></IconButton>
         </Tooltip>
-        <Box role="group" aria-label="Zoom" sx={{ display: 'flex', alignItems: 'center', bgcolor: '#111', borderRadius: '16px', px: 0.5 }}>
+        <Box role="group" aria-label="Zoom" sx={{ display: 'flex', alignItems: 'center', bgcolor: 'background.bar', borderRadius: '16px', px: 0.5 }}>
           <Tooltip title={tip('Zoom out', '-')}><span><IconButton size="small" aria-label="Zoom out" disabled={zoom === 1} onClick={() => setZoom(zoom === 0 ? 2 : zoom - 1)}><ZoomOutIcon fontSize="small" /></IconButton></span></Tooltip>
           <Tooltip title={zoom === 0 ? 'Fitted to the panel: click for 1×' : 'Click to fit the panel'}>
             <Box component="button" onClick={() => setZoom(zoom === 0 ? 1 : 0)} sx={{ minWidth: 34, bgcolor: 'transparent', border: 0, color: 'text.primary', cursor: 'pointer', fontSize: ui(11), fontVariantNumeric: 'tabular-nums', fontFamily: 'inherit' }}>{zoom === 0 ? 'Fit' : `${zoom}×`}</Box>
@@ -746,7 +747,7 @@ export function PlayView() {
                   aria-checked={shellColour === colour}
                   aria-label={SHELLS[colour].name}
                   onClick={() => { setShellColour(colour); setShell(true) }}
-                  sx={{ width: 22, height: 22, p: 0, borderRadius: '50%', cursor: 'pointer', bgcolor: SHELLS[colour].body, border: '2px solid', borderColor: shellColour === colour ? 'primary.main' : '#555' }}
+                  sx={{ width: 22, height: 22, p: 0, borderRadius: '50%', cursor: 'pointer', bgcolor: SHELLS[colour].body, border: '2px solid', borderColor: shellColour === colour ? 'primary.main' : 'edge' }}
                 />
               </Tooltip>
             ))}
@@ -759,7 +760,7 @@ export function PlayView() {
       </Box>
       {/* Notices: what happened to the last change, or what stopped the game. */}
       {(error || startNote || patch?.status === 'needs-build' || patch?.status === 'invalid' || (overlays.size > 0 && !showEntities && inspectMessage)) && (
-        <Box sx={{ px: 2, py: 0.75, display: 'flex', flexDirection: 'column', gap: 0.5, borderBottom: '1px solid #111' }}>
+        <Box sx={{ px: 2, py: 0.75, display: 'flex', flexDirection: 'column', gap: 0.5, borderBottom: 1, borderColor: 'divider' }}>
           {error && <Typography variant="body2" color="error" role="alert">{error}</Typography>}
           {startNote && <Typography variant="body2" color="text.secondary">{startNote} Play or Reset starts from the start room.</Typography>}
           {patch?.status === 'needs-build' && (
@@ -780,10 +781,10 @@ export function PlayView() {
           {shell ? (
             <Shell colour={shellColour} held={held} hold={hold} powered={running}>{screen}</Shell>
           ) : (
-            <Box sx={{ aspectRatio: '3 / 2', border: '1px solid #333', borderRadius: '4px', overflow: 'hidden', boxShadow: '0 8px 24px rgba(0,0,0,.4)' }}>{screen}</Box>
+            <Box sx={{ aspectRatio: '3 / 2', border: 1, borderColor: 'divider', borderRadius: '4px', overflow: 'hidden', boxShadow: '0 8px 24px rgba(0,0,0,.4)' }}>{screen}</Box>
           )}
           {paused && timeline && (
-            <Box sx={{ px: 1.5, py: 1, bgcolor: '#1c1c1c', border: '1px solid #2a2a2a', borderRadius: '6px' }}>
+            <Box sx={{ px: 1.5, py: 1, bgcolor: 'background.default', border: 1, borderColor: 'divider', borderRadius: '6px' }}>
               <Slider
                 size="small"
                 min={timeline.oldest}
@@ -804,8 +805,8 @@ export function PlayView() {
           {legend && <ControlsLegend />}
         </Box>
           </Box>
-          <Box role="separator" aria-orientation="vertical" aria-label="Resize the side panel" onPointerDown={dragSide} sx={{ width: 5, flex: '0 0 auto', cursor: 'col-resize', bgcolor: '#111', touchAction: 'none', '&:hover': { bgcolor: 'primary.main' } }} />
-          <Box sx={{ width: sideWidth, flex: '0 0 auto', minHeight: 0, overflow: 'auto', p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.5, bgcolor: '#1a1a1a' }}>
+          <Box role="separator" aria-orientation="vertical" aria-label="Resize the side panel" onPointerDown={dragSide} sx={{ width: 5, flex: '0 0 auto', cursor: 'col-resize', bgcolor: 'background.bar', touchAction: 'none', '&:hover': { bgcolor: 'primary.main' } }} />
+          <Box sx={{ width: sideWidth, flex: '0 0 auto', minHeight: 0, overflow: 'auto', p: 1.5, display: 'flex', flexDirection: 'column', gap: 1.5, bgcolor: 'background.default' }}>
             {showEntities && <Box sx={{ flex: showVideo ? '0 0 60%' : 1, minHeight: 240, display: 'flex', flexDirection: 'column' }}><EntityList
             fill
             view={live}
@@ -835,10 +836,10 @@ export function PlayView() {
           {shell ? (
             <Shell colour={shellColour} held={held} hold={hold} powered={running}>{screen}</Shell>
           ) : (
-            <Box sx={{ aspectRatio: '3 / 2', border: '1px solid #333', borderRadius: '4px', overflow: 'hidden', boxShadow: '0 8px 24px rgba(0,0,0,.4)' }}>{screen}</Box>
+            <Box sx={{ aspectRatio: '3 / 2', border: 1, borderColor: 'divider', borderRadius: '4px', overflow: 'hidden', boxShadow: '0 8px 24px rgba(0,0,0,.4)' }}>{screen}</Box>
           )}
           {paused && timeline && (
-            <Box sx={{ px: 1.5, py: 1, bgcolor: '#1c1c1c', border: '1px solid #2a2a2a', borderRadius: '6px' }}>
+            <Box sx={{ px: 1.5, py: 1, bgcolor: 'background.default', border: 1, borderColor: 'divider', borderRadius: '6px' }}>
               <Slider
                 size="small"
                 min={timeline.oldest}
@@ -887,7 +888,7 @@ export function PlayView() {
         </Box>
       )}
       {/* Status bar: the game's state, the ROM it runs, and the last change it took. */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 1.5, py: 0.5, borderTop: '1px solid #111', bgcolor: '#1c1c1c', color: 'text.secondary', fontSize: ui(11), fontVariantNumeric: 'tabular-nums', minWidth: 0 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 1.5, py: 0.5, borderTop: 1, borderColor: 'divider', bgcolor: 'background.default', color: 'text.secondary', fontSize: ui(11), fontVariantNumeric: 'tabular-nums', minWidth: 0 }}>
         <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, color: 'text.primary' }}>
           <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: stateColour, boxShadow: running && !paused ? `0 0 6px ${stateColour}` : undefined }} />
           {state}

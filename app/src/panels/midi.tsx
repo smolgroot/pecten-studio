@@ -18,6 +18,7 @@ import { fileUrl } from '../api.ts'
 import { useStudio } from '../store.ts'
 import { BAR, ui } from '../theme.ts'
 import { Divider, Message, ToolButton } from './views.tsx'
+import { colours } from '../colours.ts'
 
 const KEYS_WIDTH = ui(44)
 const BARS_HEIGHT = ui(16)
@@ -34,7 +35,7 @@ const MAX_CONTENT_WIDTH = 16_000_000
 const ZOOM_STEP = 1.25
 const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
 
-const TRACK_COLOURS = ['#4c9ffe', '#f5a524', '#46c37b', '#e5637a', '#a78bfa', '#2fc6c6', '#e8d44d', '#f0803c', '#7bd14f', '#e879c9', '#7f9cf5', '#c9a27a']
+const TRACK_COLOURS = [colours.focus, colours.warning, '#46c37b', '#e5637a', '#a78bfa', '#2fc6c6', '#e8d44d', '#f0803c', '#7bd14f', '#e879c9', '#7f9cf5', '#c9a27a']
 const trackColour = (index: number) => TRACK_COLOURS[index % TRACK_COLOURS.length]!
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
 
@@ -283,7 +284,7 @@ function PianoRoll({ path, midi }: { path: string; midi: MidiFile }) {
         g.restore()
       }
 
-      g.fillStyle = '#161616'
+      g.fillStyle = colours.sunken
       g.fillRect(0, 0, width, height)
 
       // Key rows, then the bar and beat lines over the roll and the velocity lane.
@@ -292,11 +293,11 @@ function PianoRoll({ path, midi }: { path: string; midi: MidiFile }) {
           const y = yOf(pitch)
           g.fillStyle = midiIsBlackKey(pitch) ? '#1b1b1b' : '#222222'
           g.fillRect(KEYS_WIDTH, y, width, row)
-          g.fillStyle = pitch % 12 === 0 ? '#3d3d3d' : '#191919'
+          g.fillStyle = pitch % 12 === 0 ? '#3d3d3d' : colours.field
           g.fillRect(KEYS_WIDTH, y + row - 1, width, 1)
         }
       })
-      g.fillStyle = '#1c1c1c'
+      g.fillStyle = colours.page
       g.fillRect(KEYS_WIDTH, rollBottom, width, VELOCITY_HEIGHT)
       const barLabels: Array<{ x: number; bar: number }> = []
       clip(KEYS_WIDTH, RULER_HEIGHT, width - KEYS_WIDTH, height - RULER_HEIGHT, () => {
@@ -378,7 +379,7 @@ function PianoRoll({ path, midi }: { path: string; midi: MidiFile }) {
       g.fillRect(KEYS_WIDTH - 1, RULER_HEIGHT, 1, height - RULER_HEIGHT)
 
       // The ruler: bar numbers above; tempo, time signature and markers below.
-      g.fillStyle = '#262626'
+      g.fillStyle = colours.paper
       g.fillRect(0, 0, width, RULER_HEIGHT)
       g.fillStyle = '#000000'
       g.fillRect(0, RULER_HEIGHT - 1, width, 1)
@@ -395,16 +396,16 @@ function PianoRoll({ path, midi }: { path: string; midi: MidiFile }) {
           const x = xOf(tick)
           const end = x + g.measureText(label).width + 8
           if (end < KEYS_WIDTH || x > width || x < free) continue
-          g.fillStyle = '#f5a524'
+          g.fillStyle = colours.warning
           g.fillRect(x, BARS_HEIGHT, 1, FLAGS_HEIGHT - 1)
           g.fillText(label, x + 3, BARS_HEIGHT + FLAGS_HEIGHT / 2)
           free = end
         }
       })
-      g.fillStyle = '#1c1c1c'
+      g.fillStyle = colours.page
       g.fillRect(0, 0, KEYS_WIDTH - 1, RULER_HEIGHT - 1)
       g.fillRect(0, rollBottom + 1, KEYS_WIDTH - 1, VELOCITY_HEIGHT)
-      g.fillStyle = '#9a9a9a'
+      g.fillStyle = colours.textSecondary
       g.textAlign = 'left'
       g.fillText('Bar', 5, BARS_HEIGHT / 2)
       g.fillText('Vel', 5, rollBottom + VELOCITY_HEIGHT / 2)
@@ -473,7 +474,7 @@ function PianoRoll({ path, midi }: { path: string; midi: MidiFile }) {
                     onClick={() => setSelected(selected === index ? null : index)}
                     sx={{ flex: 1, minWidth: 0, gap: 1, px: 1, '&.Mui-disabled': { opacity: 1 } }}
                   >
-                    <Box sx={{ width: ui(8), height: ui(8), borderRadius: '2px', flexShrink: 0, bgcolor: empty ? 'transparent' : trackColour(index), border: empty ? '1px solid #5a5a5a' : 'none' }} />
+                    <Box sx={{ width: ui(8), height: ui(8), borderRadius: '2px', flexShrink: 0, bgcolor: empty ? 'transparent' : trackColour(index), border: empty ? `1px solid ${colours.scrollbarHover}` : 'none' }} />
                     <Box sx={{ minWidth: 0 }}>
                       <Typography noWrap>{track.name}</Typography>
                       <Typography variant="caption" component="div" color="text.secondary" noWrap>{trackDetail(track)}</Typography>
@@ -500,7 +501,8 @@ function PianoRoll({ path, midi }: { path: string; midi: MidiFile }) {
               cancelAnimationFrame(frame.current)
               frame.current = requestAnimationFrame(() => paint.current())
             }}
-            sx={{ position: 'absolute', inset: 0, overflow: 'auto', bgcolor: '#161616', '&:focus-visible': { outline: '1px solid', outlineColor: 'primary.main', outlineOffset: -1 } }}
+            data-focus-inset
+            sx={{ position: 'absolute', inset: 0, overflow: 'auto', bgcolor: 'background.sunken' }}
           >
             <Box sx={{ width: contentWidth, height: contentHeight, minWidth: '100%', minHeight: '100%' }}>
               <canvas
@@ -530,7 +532,8 @@ function PianoRoll({ path, midi }: { path: string; midi: MidiFile }) {
                 px: 1.5,
                 py: 0.75,
                 borderRadius: 1,
-                border: '1px solid #3a3a3a',
+                border: 1,
+                borderColor: 'divider',
                 bgcolor: 'background.paper',
                 ...(hover.x > size.width - ui(240) ? { right: size.width - hover.x + 12 } : { left: hover.x + 12 }),
                 ...(hover.y > size.height - ui(90) ? { bottom: size.height - hover.y + 12 } : { top: hover.y + 14 }),

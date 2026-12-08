@@ -20,6 +20,7 @@ import { NumberInput, SelectInput, TextInput } from '../fields.tsx'
 import { useStudio } from '../store.ts'
 import { ui } from '../theme.ts'
 import { Heading } from './room.tsx'
+import { colours } from '../colours.ts'
 
 const KINDS: ReadonlyArray<{ value: CollisionClass['kind']; label: string }> = [
   { value: 'empty', label: 'Empty' },
@@ -93,7 +94,7 @@ export function CollisionClasses() {
           return (
             <Box key={c.id} sx={{ display: 'contents' }}>
               <Box sx={cell}>
-                <input type="color" aria-label={`Colour of ${c.name}`} value={c.colour} onChange={(event) => edit(index, { ...c, colour: event.target.value })} style={{ width: ui(22), height: ui(22), padding: 0, border: '1px solid #3a3a3a', background: 'none' }} />
+                <input type="color" aria-label={`Colour of ${c.name}`} value={c.colour} onChange={(event) => edit(index, { ...c, colour: event.target.value })} style={{ width: ui(22), height: ui(22), padding: 0, border: `1px solid ${colours.edge}`, background: 'none' }} />
               </Box>
               <Box sx={cell}><TextInput label={`Name of collision class ${c.name}`} value={c.name} onCommit={(name) => edit(index, { ...c, name })} /></Box>
               <Box sx={cell}><TextInput label={`Id of ${c.name}`} value={c.id} onCommit={(next) => rename(index, next)} /></Box>

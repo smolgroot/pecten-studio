@@ -3,10 +3,13 @@ import { existsSync, realpathSync, statSync, watch } from 'node:fs'
 import { BaseWindow, WebContentsView, clipboard, dialog, shell, utilityProcess } from 'electron'
 import type { UtilityProcess, WebContents } from 'electron'
 import type { HostMessage, HostRequest, HostStart } from '../../server/src/host.ts'
-import { CLOSE_DOCUMENT, TAB_BAR_HEIGHT } from './protocol.ts'
-import type { BuildMarker, PageStatus, ShellState, TabState } from './protocol.ts'
+import { CLOSE_DOCUMENT, DISMISS_AGENT, FOCUS_TABS, ROM_ACTION, TAB_BAR_HEIGHT } from './protocol.ts'
+import type { BuildMarker, ShellState, TabState } from './protocol.ts'
 import { portCandidates, saveState, withRecent } from './state.ts'
 import type { DesktopState } from './state.ts'
+import { allowsRomAction, readPageStatus } from './status.ts'
+import { colours } from '../../app/src/colours.ts'
+import { stepZoom } from './zoom.ts'
 
 export interface Paths {
   host: string
@@ -28,27 +31,6 @@ interface Tab extends TabState {
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 const isWeb = (url: string) => /^https?:\/\//i.test(url)
 
-const count = (value: unknown) => (typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0)
-const text = (value: unknown, max = 500) => (typeof value === 'string' ? value.slice(0, max) : null)
-
-/** A page's status, kept to the expected shape: it comes from the page, which the project controls. */
-function readPageStatus(value: unknown): PageStatus | null {
-  if (!value || typeof value !== 'object') return null
-  const status = value as Record<string, unknown>
-  const agent = status.agent && typeof status.agent === 'object' ? (status.agent as Record<string, unknown>) : null
-  const rom = status.rom && typeof status.rom === 'object' ? (status.rom as Record<string, unknown>) : null
-  const tone = rom?.tone === 'ok' || rom?.tone === 'warning' ? rom.tone : 'quiet'
-  return {
-    initialised: status.initialised === true,
-    errors: count(status.errors),
-    warnings: count(status.warnings),
-    saveError: text(status.saveError),
-    agent: agent ? { tool: text(agent.tool, 100) ?? '', summary: text(agent.summary) ?? '', failed: agent.failed === true } : null,
-    offline: text(status.offline, 100),
-    rom: rom ? { text: text(rom.text, 200) ?? '', detail: text(rom.detail, 2000) ?? '', tone } : null,
-  }
-}
-
 export class Projects {
   private readonly tabs = new Map<string, Tab>()
   private readonly window: BaseWindow
@@ -59,6 +41,8 @@ export class Projects {
   private active: string | null = null
   private missing: string[] = []
   private stopping = false
+  /** The tab strip's height: more than usual with a long message or a status open under it. */
+  private barHeight = TAB_BAR_HEIGHT
 
   constructor(window: BaseWindow, shellView: WebContentsView, paths: Paths, state: DesktopState, buildEnv: Promise<NodeJS.ProcessEnv>) {
     this.window = window
@@ -67,6 +51,31 @@ export class Projects {
     this.state = state
     this.buildEnv = buildEnv
     window.on('resize', () => this.layout())
+    this.followZoom(shellView.webContents)
+  }
+
+  zoomIn(): void {
+    this.setZoom(stepZoom(this.state.zoom, 1))
+  }
+
+  zoomOut(): void {
+    this.setZoom(stepZoom(this.state.zoom, -1))
+  }
+
+  actualSize(): void {
+    this.setZoom(1)
+  }
+
+  private setZoom(zoom: number): void {
+    this.state.zoom = zoom
+    for (const view of [this.shellView, ...[...this.tabs.values()].map((tab) => tab.view)]) view?.webContents.setZoomFactor(zoom)
+    // Lays out the bar at its new height and saves the zoom.
+    this.changed()
+  }
+
+  /** Gives a page the zoom each time it loads: a load can reset it. */
+  private followZoom(contents: WebContents): void {
+    contents.on('dom-ready', () => contents.setZoomFactor(this.state.zoom))
   }
 
   /** Reopens what was open when the app last closed. */
@@ -131,8 +140,39 @@ export class Projects {
 
   /** Asks the active project's page to close its document tab in front. A project with no page yet ignores it. */
   closeDocument(): void {
+    this.tellActivePage(CLOSE_DOCUMENT)
+  }
+
+  /** Asks the active project's page to dismiss the agent's message. */
+  dismissAgent(): void {
+    this.tellActivePage(DISMISS_AGENT)
+  }
+
+  private tellActivePage(message: string): void {
+    this.activeContents()?.send(message)
+  }
+
+  /** The page of the project on screen, if it has one. */
+  private activeContents(): WebContents | undefined {
     const contents = this.active ? this.tabs.get(this.active)?.view?.webContents : undefined
-    if (contents && !contents.isDestroyed()) contents.send(CLOSE_DOCUMENT)
+    return contents && !contents.isDestroyed() ? contents : undefined
+  }
+
+  /** Asks a project's page to build or patch, if its status offers that. */
+  romAction(root: string, action: unknown): void {
+    const tab = this.tabs.get(root)
+    const contents = tab?.view?.webContents
+    if (tab && contents && !contents.isDestroyed() && allowsRomAction(tab.page, action)) contents.send(ROM_ACTION, action)
+  }
+
+  resizeBar(height: number): void {
+    this.barHeight = Math.max(TAB_BAR_HEIGHT, Math.ceil(height))
+    this.layout()
+  }
+
+  /** Back (-1) or forward (1) through the items opened in the active project's page. */
+  go(step: 1 | -1): void {
+    this.activeContents()?.navigationHistory.goToOffset(step)
   }
 
   forget(root: string): void {
@@ -172,7 +212,21 @@ export class Projects {
     await this.start(tab)
   }
 
-  async close(root: string): Promise<void> {
+  /**
+   * F6. A view keeps its own focused element while another has the keyboard, so going back to the
+   * page returns to where the author was.
+   */
+  switchFocus(): void {
+    const shell = this.shellView.webContents
+    const page = this.active ? this.tabs.get(this.active)?.view?.webContents : undefined
+    if (shell.isFocused()) page?.focus()
+    else {
+      shell.focus()
+      shell.send(FOCUS_TABS)
+    }
+  }
+
+  async close(root: string, keepFocus = false): Promise<void> {
     const tab = this.tabs.get(root)
     if (!tab || tab.closing) return
     if (tab.build === 'running') {
@@ -196,7 +250,7 @@ export class Projects {
       this.active = rest[Math.min(index, rest.length - 1)] ?? null
     }
     this.changed()
-    if (this.active) this.tabs.get(this.active)?.view?.webContents.focus()
+    if (this.active && !keepFocus) this.tabs.get(this.active)?.view?.webContents.focus()
   }
 
   /** Saves everything and stops every server. The tabs are remembered for next time. */
@@ -332,9 +386,10 @@ export class Projects {
     tab.status = 'ready'
     this.state.ports[tab.root] = port
     const view = new WebContentsView({ webPreferences: { preload: this.paths.pagePreload, sandbox: true, contextIsolation: true, nodeIntegration: false } })
-    view.setBackgroundColor('#1c1c1c')
+    view.setBackgroundColor(colours.page)
     tab.view = view
     this.guard(view.webContents, url, tab)
+    this.followZoom(view.webContents)
     this.window.contentView.addChildView(view)
     void view.webContents.loadURL(url)
     this.changed()
@@ -375,13 +430,17 @@ export class Projects {
     const [width, height] = this.window.getContentSize() as [number, number]
     const shown = this.active ? this.tabs.get(this.active) : undefined
     const hasPage = !!shown?.view
+    // The bar is drawn zoomed. Rounded up, so its bottom line is never cut off.
+    const bar = Math.ceil(TAB_BAR_HEIGHT * this.state.zoom)
     // Without a page on screen, the shell shows the welcome or status screen.
-    this.shellView.setBounds({ x: 0, y: 0, width, height: this.active && hasPage ? TAB_BAR_HEIGHT : height })
+    // The page keeps at least half the window. The bar's own height is in its zoomed pixels.
+    const top = Math.max(bar, Math.min(Math.ceil(this.barHeight * this.state.zoom), Math.floor(height / 2)))
+    this.shellView.setBounds({ x: 0, y: 0, width, height: this.active && hasPage ? top : height })
     for (const tab of this.tabs.values()) {
       if (!tab.view) continue
       const visible = tab === shown
       tab.view.setVisible(visible)
-      if (visible) tab.view.setBounds({ x: 0, y: TAB_BAR_HEIGHT, width, height: Math.max(0, height - TAB_BAR_HEIGHT) })
+      if (visible) tab.view.setBounds({ x: 0, y: top, width, height: Math.max(0, height - top) })
     }
   }
 

@@ -7,13 +7,15 @@ import { useEffect, useRef, useState } from 'react'
 import { rowKey } from '@pecten-studio/core'
 import type { LiveRow, LiveView } from '@pecten-studio/core'
 import { BAR } from '../theme.ts'
+import { alpha } from '@mui/material/styles'
+import { colours } from '../colours.ts'
 
 export type RowKey = ReturnType<typeof rowKey>
 
 /** Writes one value into the running game; returns what stopped it, or null. */
 export type LiveChange = (key: RowKey, field: string, value: number | boolean) => string | null
 
-const SELECTED = '#4c9ffe'
+const SELECTED = colours.focus
 
 /** A row's name: the player, or the entity's type and its number in the world. */
 export function rowName(row: LiveRow): string {
@@ -39,11 +41,12 @@ const inputSx = {
   fontSize: 'inherit',
   fontVariantNumeric: 'tabular-nums',
   color: 'text.primary',
-  bgcolor: '#1c1c1c',
-  border: '1px solid #3a3a3a',
+  bgcolor: 'background.default',
+  border: 1,
+  borderColor: 'edge',
   borderRadius: 1,
   outline: 'none',
-  '&:focus': { borderColor: 'primary.main' },
+  '&:focus': { borderColor: 'focus' },
 } as const
 
 /**
@@ -104,7 +107,7 @@ function Details({ row, onChange }: { row: LiveRow; onChange: LiveChange }) {
   const shell = (children: React.ReactNode) => (
     <Box sx={{ pl: 2, pt: 1, display: 'flex', flexDirection: 'column', gap: 0.5, cursor: 'default' }} onClick={(event) => event.stopPropagation()}>
       {children}
-      {problem && <Typography variant="caption" color="error" role="alert">Not changed: {problem.replace(/\.$/, '')}.</Typography>}
+      {problem && <Typography variant="caption" color="error" role="alert" sx={{ alignSelf: 'flex-start', px: 1, borderRadius: 1, bgcolor: 'background.default' }}>Not changed: {problem.replace(/\.$/, '')}.</Typography>}
     </Box>
   )
   if (row.kind === 'player') {
@@ -184,7 +187,7 @@ export function EntityList({ view, selected, onSelect, onChange, message, fill }
                 role="option"
                 aria-selected={on}
                 onClick={() => onSelect(on ? null : key)}
-                sx={{ px: 1.5, py: 1, minHeight: BAR.row, cursor: 'pointer', borderRadius: 1, border: `1px solid ${on ? SELECTED : 'transparent'}`, bgcolor: on ? 'rgba(76, 159, 254, 0.12)' : 'transparent', '&:hover': { bgcolor: on ? 'rgba(76, 159, 254, 0.18)' : 'rgba(255, 255, 255, 0.05)' } }}
+                sx={{ px: 1.5, py: 1, minHeight: BAR.row, cursor: 'pointer', borderRadius: 1, border: `1px solid ${on ? SELECTED : 'transparent'}`, bgcolor: on ? alpha(colours.focus, 0.12) : 'transparent', '&:hover': { bgcolor: on ? alpha(colours.focus, 0.18) : 'rgba(255, 255, 255, 0.05)' } }}
               >
                 <Box sx={{ display: 'flex', gap: 2, alignItems: 'baseline', flexWrap: 'wrap' }}>
                   <Typography variant="body2" sx={{ fontWeight: 600, minWidth: 96 }}>{rowName(row)}</Typography>
@@ -204,7 +207,7 @@ export function EntityList({ view, selected, onSelect, onChange, message, fill }
   })()
 
   return (
-    <Box ref={list} sx={{ ...(fill ? { flex: 1, minHeight: 0 } : { flex: '0 1 280px', maxHeight: 480 }), minWidth: 240, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 1.5, p: 2, bgcolor: 'background.paper', borderRadius: 1, border: '1px solid #333' }}>
+    <Box ref={list} sx={{ ...(fill ? { flex: 1, minHeight: 0 } : { flex: '0 1 280px', maxHeight: 480 }), minWidth: 240, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 1.5, p: 2, bgcolor: 'background.paper', borderRadius: 1, border: 1, borderColor: 'divider' }}>
       <Typography variant="body1" sx={{ fontWeight: 600 }}>Entities</Typography>
       {body}
     </Box>

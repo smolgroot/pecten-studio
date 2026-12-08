@@ -9,6 +9,7 @@ import { menuTemplate } from './menu.ts'
 import { Projects } from './projects.ts'
 import type { Paths } from './projects.ts'
 import { loadState } from './state.ts'
+import { colours } from '../../app/src/colours.ts'
 
 app.setName('pecten-studio')
 
@@ -51,13 +52,20 @@ function buildMenu(projects: Projects): void {
     {
       openFolder: () => void projects.chooseFolder(),
       closeDocument: () => projects.closeDocument(),
+      back: () => projects.go(-1),
+      forward: () => projects.go(1),
       closeProject: () => projects.closeActive(),
       nextProject: () => projects.cycle(1),
       previousProject: () => projects.cycle(-1),
       copyEndpoint: () => projects.copyEndpoint(),
       reloadPages: () => projects.reloadPages(),
+      dismissAgent: () => projects.dismissAgent(),
+      zoomIn: () => projects.zoomIn(),
+      zoomOut: () => projects.zoomOut(),
+      actualSize: () => projects.actualSize(),
+      switchFocus: () => projects.switchFocus(),
     },
-    { devTools: !app.isPackaged },
+    { devTools: !app.isPackaged, mac: process.platform === 'darwin' },
   )
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
@@ -71,11 +79,11 @@ function start(): void {
     emulatorCore: path.join(appDist, 'wasm/pecten.js'),
     stateFile: path.join(app.getPath('userData'), 'projects.json'),
   }
-  const window = new BaseWindow({ width: 1440, height: 900, minWidth: 720, minHeight: 480, title: 'Pecten Studio', icon, backgroundColor: '#1c1c1c' })
+  const window = new BaseWindow({ width: 1440, height: 900, minWidth: 720, minHeight: 480, title: 'Pecten Studio', icon, backgroundColor: colours.page })
   const shellView = new WebContentsView({
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false },
   })
-  shellView.setBackgroundColor('#141414')
+  shellView.setBackgroundColor(colours.bar)
   window.contentView.addChildView(shellView)
 
   const buildEnv = readLoginPath().then((loginPath) => buildEnvironment(process.env, loginPath, homedir()))
@@ -96,9 +104,20 @@ function start(): void {
   })
   ipcMain.on('open', fromShell((root) => projects.open(root)))
   ipcMain.on('activate', fromShell((root) => projects.activate(root)))
-  ipcMain.on('close', fromShell((root) => void projects.close(root)))
+  ipcMain.on('close', (event, root: unknown, keepFocus: unknown) => {
+    if (event.sender === contents && typeof root === 'string') void projects.close(root, keepFocus === true)
+  })
   ipcMain.on('restart', fromShell((root) => void projects.restart(root)))
   ipcMain.on('forget', fromShell((root) => projects.forget(root)))
+  ipcMain.on('dismiss-agent', (event) => {
+    if (event.sender === contents) projects.dismissAgent()
+  })
+  ipcMain.on('rom-action', (event, root: unknown, action: unknown) => {
+    if (event.sender === contents && typeof root === 'string') projects.romAction(root, action)
+  })
+  ipcMain.on('resize', (event, height: unknown) => {
+    if (event.sender === contents && typeof height === 'number' && Number.isFinite(height)) projects.resizeBar(height)
+  })
   ipcMain.on('page-status', (event, status: unknown) => projects.pageStatus(event.sender, status))
   void contents.loadFile(path.join(__dirname, 'shell/index.html'))
 

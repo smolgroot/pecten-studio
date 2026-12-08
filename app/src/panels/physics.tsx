@@ -104,7 +104,7 @@ export function PhysicsEditor() {
   )
   return (
     <Box sx={{ height: '100%', overflow: 'auto', containerType: 'inline-size' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', px: 1.5, minHeight: BAR.tool, borderBottom: '1px solid #111', bgcolor: 'background.default' }}><UndoButtons /></Box>
+      <Box sx={{ display: 'flex', alignItems: 'center', px: 1.5, minHeight: BAR.tool, borderBottom: 1, borderColor: 'divider', bgcolor: 'background.default' }}><UndoButtons /></Box>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start' }}>
         <Box sx={{ flex: '1 1 340px', minWidth: 0, p: 2, '@container (min-width: 760px)': { position: 'sticky', top: 0 } }}>
           <Preview physics={physics} />
@@ -442,7 +442,8 @@ function Preview({ physics }: { physics: Physics }) {
         role="img"
         aria-label={topDown ? 'A pixel ball walking around a room seen from above' : 'A pixel ball running and jumping in a side view'}
         onKeyDown={(event) => {
-          if (!PREVIEW_KEYS.has(event.code)) return
+          // Alt+Left and Cmd+[ and the like are for the browser and the desktop app's menu.
+          if (event.altKey || event.metaKey || !PREVIEW_KEYS.has(event.code)) return
           event.preventDefault()
           if (!event.repeat) pressed.current.add(event.code)
           keys.current.add(event.code)
@@ -450,7 +451,7 @@ function Preview({ physics }: { physics: Physics }) {
         }}
         onKeyUp={(event) => keys.current.delete(event.code)}
         onBlur={() => keys.current.clear()}
-        sx={{ display: 'block', width: '100%', aspectRatio: `${SCREEN.width} / ${SCREEN.height}`, border: '1px solid #3a3a3a', '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 1 } }}
+        sx={{ display: 'block', width: '100%', aspectRatio: `${SCREEN.width} / ${SCREEN.height}`, border: 1, borderColor: 'divider' }}
       />
       <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
         {topDown ? 'Click it, then walk with the arrow keys.' : 'Click it, then play: arrow keys to run, Space to jump.'} The demo comes back when you stop.

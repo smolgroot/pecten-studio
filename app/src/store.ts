@@ -5,6 +5,7 @@ import { GroupLinks } from './groupundo.ts'
 import type { Companion } from './groupundo.ts'
 import { toolName } from './tools.ts'
 import type { AgentMessage, BuildMessage, BuildStatus, Bundle, RomStatus } from './api.ts'
+import type { AgentAction } from '../../desktop/src/protocol.ts'
 
 /** What is open in the document area and described in Properties. */
 export interface Selection {
@@ -20,7 +21,10 @@ export const selectionKey = (s: Selection): string => `${s.kind}:${s.id ?? ''}`
 export const tabKey = (s: Selection): string => (s.kind === 'entities' ? 'entities:' : selectionKey(s))
 
 const KINDS: ReadonlyArray<Selection['kind']> = ['world', 'project', 'physics', 'entities', 'audio', 'play', 'tools', 'room', 'tileset', 'sprite', 'asset']
-/** The open item lives in the URL's hash (`#room:entry`), so a reload or a shared link comes back to it. */
+/**
+ * The open item lives in the URL's hash (`#room:entry`), so a reload or a shared link comes
+ * back to it, and back and forward move between the items opened.
+ */
 export function selectionFromHash(): Selection {
   const [kind, ...rest] = decodeURIComponent(location.hash.slice(1)).split(':')
   const id = rest.join(':')
@@ -100,6 +104,10 @@ let writes = 0
 // ROM status answers can arrive out of order; only the latest question's is kept.
 let romQuestions = 0
 
+/** How long an agent's action that succeeded stays on screen. */
+const AGENT_SHOWN_MS = 8000
+let agentTimer: ReturnType<typeof setTimeout> | undefined
+
 /** Writes every edit now and waits until they are on disk, for when the page is about to go away. */
 export async function flushSaves(): Promise<void> {
   for (const [key, save] of [...pendingSaves]) {
@@ -123,17 +131,29 @@ interface StudioState {
   rom: RomStatus | null
   /** Asks the server again; the answer to the latest question wins. */
   refreshRom: () => void
-  /** The last thing a coding agent did through the studio, for the top bar. */
-  agent: { tool: string; summary: string; failed: boolean; at: number } | null
+  /** What a coding agent did through the studio, while the top bar should show it. */
+  agent: AgentAction | null
+  /** Shows an agent's action: a failed one until dismissed or replaced, any other for a few seconds. */
+  agentDid: (action: AgentAction) => void
+  dismissAgent: () => void
   /** Runs a build and streams its output into `build.log`. */
   runBuild: (mode: 'dev' | 'release') => Promise<void>
   stopBuild: () => Promise<void>
+  /** Builds or patches the ROM the top bar's state is about. */
+  romAction: (action: 'build' | 'patch') => Promise<void>
+  /** A patch asked for from the top bar is running. */
+  patching: boolean
   history: Record<string, History>
   /** Why the last undo or redo did nothing, if it did not: shown where the author made the change. */
   notice: string | null
   load: () => Promise<void>
   init: (name: string) => Promise<void>
-  select: (selection: Selection) => void
+  /**
+   * Opens an item and adds it to the browser's history, so back returns to what was open.
+   * `replace` takes the current entry's place instead: for moving along a list with the
+   * keys, or leaving an item that is gone.
+   */
+  select: (selection: Selection, options?: { replace?: boolean }) => void
   /**
    * A spot the author asked to play from (the map editor's "Play from here"); `n` counts
    * requests so asking for the same spot again starts the game again. Null once the Play
@@ -237,6 +257,13 @@ export const useStudio = create<StudioState>((set, get) => {
       )
     },
     agent: null,
+    agentDid: ({ tool, summary, failed }) => {
+      const agent = { tool, summary, failed }
+      set({ agent })
+      clearTimeout(agentTimer)
+      if (!failed) agentTimer = setTimeout(() => set({ agent: null }), AGENT_SHOWN_MS)
+    },
+    dismissAgent: () => set({ agent: null }),
     playFrom: null,
     playFromHere: (spot) => {
       set((state) => ({ playFrom: { spot, n: (state.playFrom?.n ?? 0) + 1 } }))
@@ -249,6 +276,15 @@ export const useStudio = create<StudioState>((set, get) => {
       } catch (error) {
         set({ saveError: `Build: ${(error as Error).message}` })
       }
+    },
+    patching: false,
+    romAction: async (action) => {
+      const mode = get().rom?.mode
+      if (!mode) return
+      if (action === 'build') return get().runBuild(mode)
+      set({ patching: true })
+      await api.patch(mode).catch(() => undefined)
+      set({ patching: false })
     },
     stopBuild: async () => {
       await api.stopBuild().catch(() => undefined)
@@ -297,10 +333,13 @@ export const useStudio = create<StudioState>((set, get) => {
         set({ error: (error as Error).message })
       }
     },
-    select: (selection) => {
+    select: (selection, options) => {
       if (selectionKey(selection) === selectionKey(get().selection)) return
       set({ selection, notice: null })
-      history.replaceState(null, '', `#${selection.kind}${selection.id ? `:${encodeURIComponent(selection.id)}` : ''}`)
+      // After back, forward or a typed address, the address already names the item: writing
+      // it again would add a step and lose the way forward.
+      if (selectionKey(selectionFromHash()) === selectionKey(selection)) return
+      history[options?.replace ? 'replaceState' : 'pushState'](null, '', `#${selection.kind}${selection.id ? `:${encodeURIComponent(selection.id)}` : ''}`)
     },
     watch: () =>
       watchFiles(
@@ -320,7 +359,7 @@ export const useStudio = create<StudioState>((set, get) => {
         },
         (message: BuildMessage | AgentMessage) => {
           const build = get().build
-          if (message.type === 'agent') set({ agent: { tool: message.tool, summary: message.summary, failed: message.failed, at: Date.now() } })
+          if (message.type === 'agent') get().agentDid(message)
           else if (message.type === 'open') {
             const kind = message.selection.kind as Selection['kind']
             if (KINDS.includes(kind)) get().select({ kind, ...(message.selection.id ? { id: message.selection.id } : {}) })
@@ -380,7 +419,7 @@ export const useStudio = create<StudioState>((set, get) => {
       }
       writes++
       set((state) => ({ bundle: state.bundle && { ...state.bundle, docs: withDoc(state.bundle.docs, kind, id, undefined) } }))
-      if (selection.kind === kind && selection.id === id) get().select({ kind: 'world' })
+      if (selection.kind === kind && selection.id === id) get().select({ kind: 'world' }, { replace: true })
       await get().load()
     },
     upload: async (file, folder) => {

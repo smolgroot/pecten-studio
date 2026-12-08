@@ -9,7 +9,7 @@ let placeBackground: typeof import('../src/placebackground.ts').placeBackground
 beforeAll(async () => {
   // The store reads the page's address when it is made and saves with fetch.
   vi.stubGlobal('location', { hash: '#tools:bg-pixelizer' })
-  vi.stubGlobal('history', { replaceState: () => undefined })
+  vi.stubGlobal('history', { pushState: () => undefined, replaceState: () => undefined })
   vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => ({ ok: true }), text: async () => '' }))
   ;({ useStudio } = await import('../src/store.ts'))
   ;({ placeBackground } = await import('../src/placebackground.ts'))

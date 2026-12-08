@@ -1,5 +1,3 @@
-import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlineOutlined'
-import WarningAmberIcon from '@mui/icons-material/WarningAmber'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Tab from '@mui/material/Tab'
@@ -12,7 +10,9 @@ import type { DockviewApi, IDockviewPanelProps } from 'dockview-react'
 import { useEffect, useRef, useState } from 'react'
 import { ActivityBar, DocumentPanel, ProblemsPanel, ProjectPanel, PropertiesPanel } from './panels/panels.tsx'
 import { BuildPanel } from './panels/play.tsx'
+import { AgentNotice } from './agentnotice.tsx'
 import { LogPanel } from './panels/log.tsx'
+import { ProblemCounts, ROM_COLOURS, romActionLabel } from './status.tsx'
 import { PalettePanel } from './panels/room.tsx'
 import { BAR } from './theme.ts'
 import { api } from './api.ts'
@@ -22,6 +22,7 @@ import { useSidebar } from './sidebar.ts'
 import { useEditor } from './editor.ts'
 import { selectionFromHash, selectionKey, selectionTitle, tabKey, useStudio } from './store.ts'
 import type { Selection } from './store.ts'
+import type { PageBridge, RomAction } from '../../desktop/src/protocol.ts'
 
 export function App() {
   const bundle = useStudio((s) => s.bundle)
@@ -59,7 +60,7 @@ export function App() {
     }
   }, [])
 
-  // A link pasted into the address bar, or edited there, opens its item.
+  // Back, forward, and a link pasted into the address bar or edited there open their item.
   useEffect(() => {
     const onHash = () => useStudio.getState().select(selectionFromHash())
     window.addEventListener('hashchange', onHash)
@@ -107,10 +108,10 @@ function Centre({ children }: { children: React.ReactNode }) {
 }
 
 /** Set when the page runs as a tab of the desktop app (see desktop/src/page-preload.ts). */
-const desktop = (window as unknown as { pectenPage?: { status: (status: unknown) => void; onCloseDocument?: (listener: () => void) => () => void } }).pectenPage
+const desktop = (window as unknown as { pectenPage?: PageBridge }).pectenPage
 
 /** The ROM's state in a few words, the reasons in full, and what would bring it up to date. */
-export function romLabel(rom: RomStatus): { text: string; detail: string; tone: 'ok' | 'warning' | 'quiet'; action: 'build' | 'patch' | null } {
+export function romLabel(rom: RomStatus): { text: string; detail: string; tone: 'ok' | 'warning' | 'quiet'; action: RomAction | null } {
   const name = rom.mode === 'release' ? 'Release ROM' : 'ROM'
   switch (rom.state) {
     case 'none':
@@ -132,21 +133,17 @@ export function romLabel(rom: RomStatus): { text: string; detail: string; tone: 
 
 /** Up to date, patched or needs build, with the button that fixes it. */
 function RomState({ rom }: { rom: RomStatus }) {
-  const runBuild = useStudio((s) => s.runBuild)
+  const romAction = useStudio((s) => s.romAction)
+  const patching = useStudio((s) => s.patching)
   const label = romLabel(rom)
-  const [patching, setPatching] = useState(false)
-  const patch = () => {
-    setPatching(true)
-    void api.patch(rom.mode).catch(() => undefined).finally(() => setPatching(false))
-  }
   return (
     // At phone width the project's name needs the room; the Build tab is a tap away.
     <Box role="status" aria-label={label.text} sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center', gap: 1, minWidth: 0 }}>
-      <Typography variant="body2" noWrap title={label.detail} color={label.tone === 'ok' ? 'success.main' : label.tone === 'warning' ? 'warning.main' : 'text.secondary'} sx={{ maxWidth: '32vw' }}>
+      <Typography variant="body2" noWrap title={label.detail} color={ROM_COLOURS[label.tone]} sx={{ maxWidth: '32vw' }}>
         {label.text}
       </Typography>
-      {label.action === 'build' && <Button size="small" variant="outlined" onClick={() => void runBuild(rom.mode)}>Build {rom.mode}</Button>}
-      {label.action === 'patch' && <Button size="small" variant="outlined" disabled={patching} onClick={patch}>Patch</Button>}
+      {label.action === 'build' && <Button size="small" variant="outlined" onClick={() => void romAction('build')}>{romActionLabel('build', rom.mode)}</Button>}
+      {label.action === 'patch' && <Button size="small" variant="outlined" disabled={patching} onClick={() => void romAction('patch')}>{romActionLabel('patch', rom.mode)}</Button>}
     </Box>
   )
 }
@@ -158,35 +155,32 @@ function TopBar() {
   const saveError = useStudio((s) => s.saveError)
   const agent = useStudio((s) => s.agent)
   const rom = useStudio((s) => s.rom)
-  // What an agent just did stays up for a few seconds.
-  const [agentShown, setAgentShown] = useState(false)
-  useEffect(() => {
-    if (!agent) return
-    setAgentShown(true)
-    const timer = setTimeout(() => setAgentShown(false), 8000)
-    return () => clearTimeout(timer)
-  }, [agent])
+  const dismissAgent = useStudio((s) => s.dismissAgent)
+  // The desktop app's tab bar and menu dismiss the message through the page, which holds it.
+  useEffect(() => desktop?.onDismissAgent?.(dismissAgent), [dismissAgent])
+  const patching = useStudio((s) => s.patching)
   const errors = bundle?.problems.filter((p) => p.severity === 'error').length ?? 0
   const warnings = (bundle?.problems.length ?? 0) - errors
   const offline = bundle && (!connected || error) ? (error ? 'Server unreachable' : 'Reconnecting…') : null
 
   // In the desktop app the tab strip shows all this on its own line, so the page gets the room.
-  const shownAgent = agent && agentShown ? agent : null
   useEffect(() => {
     desktop?.status({
       initialised: !!bundle?.initialised,
       errors,
       warnings,
       saveError: saveError ?? null,
-      agent: shownAgent && { tool: shownAgent.tool, summary: shownAgent.summary, failed: !!shownAgent.failed },
+      agent,
       offline,
-      rom: rom && bundle?.initialised ? (({ text, detail, tone }) => ({ text, detail, tone }))(romLabel(rom)) : null,
+      rom: rom && bundle?.initialised ? { ...romLabel(rom), mode: rom.mode, busy: patching } : null,
     })
-  }, [bundle?.initialised, errors, warnings, saveError, shownAgent, offline, rom])
+  }, [bundle?.initialised, errors, warnings, saveError, agent, offline, rom, patching])
+  // The tab strip's Build and Patch buttons.
+  useEffect(() => desktop?.onRomAction?.((action) => void useStudio.getState().romAction(action)), [])
   if (desktop) return null
 
   return (
-    <Box component="header" sx={{ height: BAR.top, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 3, px: 3, bgcolor: '#141414', borderBottom: 1, borderColor: 'divider' }}>
+    <Box component="header" sx={{ height: BAR.top, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 3, px: 3, bgcolor: 'background.bar', borderBottom: 1, borderColor: 'divider' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Box component="img" src="/logo.png" alt="" sx={{ height: BAR.top - 14, width: 'auto', imageRendering: 'pixelated' }} />
         <Typography sx={{ fontWeight: 700, letterSpacing: 0.4 }}>Pecten-Studio</Typography>
@@ -197,23 +191,14 @@ function TopBar() {
         </Typography>
       )}
       <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0 }}>
-        {agent && agentShown && (
-          <Typography variant="body2" color={agent.failed ? 'warning.main' : 'primary.main'} role="status" noWrap title={agent.summary} sx={{ maxWidth: '45vw' }}>
-            Agent · {agent.tool}: {agent.summary}
-          </Typography>
-        )}
+        {agent && <AgentNotice agent={agent} onDismiss={dismissAgent} sx={{ maxWidth: '45vw' }} />}
         {saveError && (
           <Typography variant="body2" color="error" role="alert" noWrap title={saveError} sx={{ maxWidth: '40vw' }}>
             Not saved: {saveError}
           </Typography>
         )}
         {bundle?.initialised && rom && <RomState rom={rom} />}
-        {bundle?.initialised && (
-          <>
-            <Count icon={<ErrorOutlineIcon />} count={errors} colour="error.main" label="errors" />
-            <Count icon={<WarningAmberIcon />} count={warnings} colour="warning.main" label="warnings" />
-          </>
-        )}
+        {bundle?.initialised && <ProblemCounts errors={errors} warnings={warnings} />}
         {/* Shown only when something is wrong: the folder on disk is not being followed. */}
         {offline && (
           <Typography variant="body2" color="warning.main" role="status">
@@ -221,15 +206,6 @@ function TopBar() {
           </Typography>
         )}
       </Box>
-    </Box>
-  )
-}
-
-function Count({ icon, count, colour, label }: { icon: React.ReactNode; count: number; colour: string; label: string }) {
-  return (
-    <Box aria-label={`${count} ${label}`} sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: count ? colour : 'text.secondary' }}>
-      {icon}
-      <Typography variant="body2" color="inherit">{count}</Typography>
     </Box>
   )
 }
@@ -285,7 +261,7 @@ function DockLayout() {
     const existing = api.getPanel(id)
     if (existing) {
       // The Entities tab stays one tab and follows the type selected.
-      if (selectionKey(existing.params as Selection) !== selectionKey(selection)) existing.api.updateParameters(selection)
+      if (selectionKey(existing.params as Selection) !== selectionKey(selection)) existing.api.updateParameters({ kind: selection.kind, id: selection.id })
       if (!existing.api.isActive) existing.api.setActive()
       return
     }
@@ -412,7 +388,7 @@ function StackLayout() {
         onChange={(_event, value: typeof tab) => setTab(value)}
         variant="scrollable"
         scrollButtons={false}
-        sx={{ flexShrink: 0, minHeight: 44, bgcolor: '#141414', borderTop: 1, borderColor: 'divider', pb: 'env(safe-area-inset-bottom)' }}
+        sx={{ flexShrink: 0, minHeight: 44, bgcolor: 'background.bar', borderTop: 1, borderColor: 'divider', pb: 'env(safe-area-inset-bottom)' }}
       >
         <Tab value="project" label="Project" sx={{ minHeight: 44, minWidth: 0 }} />
         <Tab value="document" label={selectionTitle(selection, bundle)} sx={{ minHeight: 44, minWidth: 0 }} />

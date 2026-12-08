@@ -17,6 +17,21 @@
 | `Ctrl+Shift+W` | Close the current project |
 | `Ctrl+Tab` | Next project |
 | `Ctrl+Shift+Tab` | Previous project |
+| `F6` | Move from the page to the current project's tab, or from the tab bar back to the page |
+| `Ctrl+=` | Zoom in |
+| `Ctrl+-` | Zoom out |
+| `Ctrl+0` | Actual size |
+| `Alt+Left` / `Alt+Right` (`Cmd+[` / `Cmd+]` on macOS) | Back / forward through the items opened in the project |
+| `Ctrl+Shift+M` | Dismiss the agent's message |
+
+With the focus on a project tab:
+
+| Key | Action |
+| --- | --- |
+| `Left` / `Right` | Previous / next tab |
+| `Home` / `End` | First / last tab |
+| `Enter` or `Space` | Open the project |
+| `Delete` | Close the project |
 
 ## Map editor
 

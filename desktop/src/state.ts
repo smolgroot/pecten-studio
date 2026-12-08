@@ -1,19 +1,22 @@
-// What the app remembers between launches: open tabs, recent folders, and each project's port.
+// What the app remembers between launches: open tabs, recent folders, each project's port, and the zoom.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { MAX_ZOOM, MIN_ZOOM } from './zoom.ts'
 
 export interface DesktopState {
   open: string[]
   active: string | null
   recent: string[]
   ports: Record<string, number>
+  /** The interface's zoom factor: 1 is actual size. */
+  zoom: number
 }
 
 export const FIRST_PORT = 4517
 const PORT_TRIES = 200
 const MAX_RECENT = 12
 
-export const emptyState = (): DesktopState => ({ open: [], active: null, recent: [], ports: {} })
+export const emptyState = (): DesktopState => ({ open: [], active: null, recent: [], ports: {}, zoom: 1 })
 
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [])
 
@@ -25,7 +28,8 @@ export function loadState(file: string): DesktopState {
     for (const [root, port] of Object.entries((raw.ports ?? {}) as Record<string, unknown>)) {
       if (Number.isInteger(port) && (port as number) > 0 && (port as number) < 65536) ports[root] = port as number
     }
-    return { open: strings(raw.open), active: typeof raw.active === 'string' ? raw.active : null, recent: strings(raw.recent), ports }
+    const zoom = typeof raw.zoom === 'number' && raw.zoom >= MIN_ZOOM && raw.zoom <= MAX_ZOOM ? raw.zoom : 1
+    return { open: strings(raw.open), active: typeof raw.active === 'string' ? raw.active : null, recent: strings(raw.recent), ports, zoom }
   } catch {
     return emptyState()
   }

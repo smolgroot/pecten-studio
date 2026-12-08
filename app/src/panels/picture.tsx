@@ -146,8 +146,8 @@ export function OpenButtons({ open, paste }: { open: (from: Blob, name: string) 
 /** What the view shows before there is a picture. */
 export function DropZone({ picture, hint }: { picture: Picture; hint: string }) {
   return (
-    <Box sx={{ height: '100%', display: 'grid', placeItems: 'center', p: 4, bgcolor: '#161616' }}>
-      <Box sx={{ border: '1px dashed #3a3a3a', borderRadius: 2, p: 5, maxWidth: 420, textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+    <Box sx={{ height: '100%', display: 'grid', placeItems: 'center', p: 4, bgcolor: 'background.sunken' }}>
+      <Box sx={{ border: '1px dashed', borderColor: 'divider', borderRadius: 2, p: 5, maxWidth: 420, textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
         <ImageOutlinedIcon sx={{ fontSize: 40, color: 'text.secondary' }} />
         <Typography sx={{ fontWeight: 600 }}>Drop a picture here</Typography>
         <Typography variant="body2" color="text.secondary">{hint}</Typography>

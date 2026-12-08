@@ -16,7 +16,7 @@ Panels are dockable: drag them, tab them together and split them.
 | **Tiles & Layers** | In a room: its layers, the entity types to place and the collision classes. |
 | **Problems**, **Build** and **Log** | Below the editor. Problems lists what is wrong; Build runs and streams the build; [Log](./build-and-play#log-panel) shows what the running game prints. |
 
-The top bar shows the project name and, on the right, whether the built ROM is up to date and the number of errors and warnings. When a change needs a build, it says why and offers **Build dev**; see [ROM state in the top bar](./build-and-play#rom-state-in-the-top-bar). In the [desktop app](./desktop), the project tabs take the top bar's place and show the same on their right.
+The top bar shows the project name and, on the right, whether the built ROM is up to date and the number of errors and warnings, which a screen reader reads as one message ("3 errors, 1 warning") and announces when it changes. When a change needs a build, it says why and offers **Build dev**; see [ROM state in the top bar](./build-and-play#rom-state-in-the-top-bar). In the [desktop app](./desktop), the project tabs take the top bar's place and show the same on their right.
 
 ## The Project panel
 
@@ -43,15 +43,22 @@ One panel is shown at a time, switched with the tabs along the bottom (Project, 
 
 ![The studio at phone width](/screenshots/mobile.png)
 
+## Working by keyboard
+
+`Tab` and `Shift+Tab` move between controls. A button, row, tab or toggle with the focus has a blue ring, so you can see what the keys will act on. Clicking with the mouse shows no ring. Text fields, number fields and drop-down lists have no ring.
+
 ## Addresses
 
 The open item is kept in the address bar (`#room:entry`, `#entities:sentry-bot`), so a reload or a pasted link comes back to it.
+
+The browser's back and forward move between the items you opened: after following a link, such as a problem to its entity type, back returns to where you were. Moving along the list of entity types with the arrow keys counts as one visit. The [desktop app](./desktop#projects-and-tabs) has keys for the same.
 
 ## Saving, undo and live reload
 
 - **Autosave.** Every edit saves by itself a moment after you make it. If a save fails, the top bar says so and the edit stays on screen.
 - **Undo and redo** work per document: `Ctrl+Z` and `Ctrl+Shift+Z`, up to 200 steps. Pixel images keep 100 steps.
 - **Live reload.** Files changed on disk by something else (your pixel editor, git, a coding agent) show up in the studio straight away. Edits you have not saved yet are kept.
+- **What an agent did** shows in the top bar when it works through [the studio's endpoint](./agents). An action that succeeded goes after a few seconds. One that failed stays until you dismiss it with the **x** beside it (Tab to it and press Enter), or until the agent's next action.
 - **Agent edits are undoable.** Ctrl+Z in the studio undoes a coding agent's change to a document like any other step.
 
 ## Problems
