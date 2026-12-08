@@ -49,7 +49,7 @@ import { MidiView } from './midi.tsx'
 import { PhysicsEditor } from './physics.tsx'
 import { PixelEditor } from './pixel.tsx'
 import { PlayView } from './play.tsx'
-import { UndoButtons } from './common.tsx'
+import { UndoButtons, formatSize } from './common.tsx'
 import { CreateDialog, NewImageDialog } from './create.tsx'
 import { Heading, RoomEditor, RoomProperties } from './room.tsx'
 import { SpriteEditor, SpriteProperties } from './sprite.tsx'
@@ -217,10 +217,6 @@ function Row({ selection, icon, label, detail, indent = 0 }: { selection: Select
 
 function Empty({ children }: { children: ReactNode }) {
   return <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 1 }}>{children}</Typography>
-}
-
-function formatSize(bytes: number): string {
-  return bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
 function AddButton({ title, onClick, disabled }: { title: string; onClick: () => void; disabled?: boolean }) {

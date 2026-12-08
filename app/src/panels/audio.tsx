@@ -7,14 +7,14 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import IconButton from '@mui/material/IconButton'
 import Typography from '@mui/material/Typography'
-import { slugify, uniqueId } from '@pecten-studio/core'
+import { audioSizeKey, audioTotal, slugify, uniqueId } from '@pecten-studio/core'
 import type { Audio } from '@pecten-studio/core'
 import { useRef } from 'react'
 import { fileUrl } from '../api.ts'
 import { SelectInput, TextInput } from '../fields.tsx'
 import { useStudio } from '../store.ts'
 import { ui } from '../theme.ts'
-import { ImportButton, UndoButtons, nameFromPath } from './common.tsx'
+import { ImportButton, UndoButtons, formatSize, nameFromPath } from './common.tsx'
 import { Heading } from './room.tsx'
 import { Message } from './views.tsx'
 
@@ -48,11 +48,12 @@ function withFiles(audio: Audio, paths: string[], soundfonts: string[]): { audio
 export function AudioEditor() {
   const audio = useStudio((s) => s.bundle?.docs.audio)
   const assets = useStudio((s) => s.bundle?.assets)
+  const sizes = useStudio((s) => s.bundle?.audioSizes)
   const revision = useStudio((s) => s.revision)
   const commit = useStudio((s) => s.commit)
   const select = useStudio((s) => s.select)
   const player = useRef<HTMLAudioElement | null>(null)
-  if (!audio || !assets) return <Message>The audio file is missing or has errors. See Problems.</Message>
+  if (!audio || !assets || !sizes) return <Message>The audio file is missing or has errors. See Problems.</Message>
 
   const soundfonts = assets.filter((a) => extension(a.path) === 'sf2').map((a) => a.path)
   const used = new Set([...audio.tracks.map((t) => t.file), ...audio.sfx.map((s) => s.file)])
@@ -70,6 +71,16 @@ export function AudioEditor() {
     void player.current.play()
   }
   const cell = { px: 2, py: 0.75, borderBottom: 1, borderColor: 'divider', minWidth: 0 } as const
+  const total = audioTotal(audio, sizes)
+  const sizeCell = (item: Parameters<typeof audioSizeKey>[0]) => {
+    const size = sizes[audioSizeKey(item)]
+    const why = !size ? 'the file is missing' : 'error' in size ? `${item.file} ${size.error}` : 'Estimated size in the ROM'
+    return (
+      <Typography variant="body2" title={why} sx={{ ...cell, color: size && 'bytes' in size ? 'text.secondary' : 'warning.main', textAlign: 'right', whiteSpace: 'nowrap' }}>
+        {size && 'bytes' in size ? `~${formatSize(size.bytes)}` : 'size unknown'}
+      </Typography>
+    )
+  }
 
   return (
     <Box sx={{ height: '100%', overflow: 'auto' }}>
@@ -81,9 +92,14 @@ export function AudioEditor() {
         </Typography>
       </Box>
 
+      <Typography variant="body2" sx={{ px: 2, pb: 1 }}>
+        Total in the ROM: about {formatSize(total.bytes)}
+        {total.unknown > 0 && `, not counting ${total.unknown} ${total.unknown === 1 ? 'item' : 'items'} of unknown size`}
+      </Typography>
+
       <Heading>Music tracks</Heading>
       {audio.tracks.length === 0 && <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 1 }}>No tracks yet.</Typography>}
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(90px, 1.2fr) max-content minmax(0, 2fr) minmax(0, 1.5fr) max-content', alignItems: 'center' }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(90px, 1.2fr) max-content minmax(0, 2fr) minmax(0, 1.5fr) max-content max-content', alignItems: 'center' }}>
         {audio.tracks.map((track, index) => {
           const update = (patch: Partial<Audio['tracks'][number]>) => commit('audio', undefined, { ...audio, tracks: audio.tracks.map((t, i) => (i === index ? { ...t, ...patch } : t)) })
           return (
@@ -98,6 +114,7 @@ export function AudioEditor() {
                   <Typography variant="body2" color="text.secondary">instruments in the file</Typography>
                 )}
               </Box>
+              {sizeCell(track)}
               <Box sx={cell}>
                 {track.format === 'midi' && <IconButton aria-label={`Show the notes of ${track.name}`} title="Show the notes" onClick={() => select({ kind: 'asset', id: track.file })}><PianoOutlinedIcon /></IconButton>}
                 <IconButton aria-label={`Remove ${track.name} from the project`} onClick={() => commit('audio', undefined, { ...audio, tracks: audio.tracks.filter((_, i) => i !== index) })}><DeleteOutlinedIcon /></IconButton>
@@ -109,12 +126,13 @@ export function AudioEditor() {
 
       <Heading>Sound effects</Heading>
       {audio.sfx.length === 0 && <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 1 }}>No sound effects yet.</Typography>}
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'max-content minmax(90px, 1.2fr) minmax(0, 3fr) max-content', alignItems: 'center' }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'max-content minmax(90px, 1.2fr) minmax(0, 3fr) max-content max-content', alignItems: 'center' }}>
         {audio.sfx.map((sound, index) => (
           <Box key={sound.id} sx={{ display: 'contents' }}>
             <Box sx={cell}><IconButton aria-label={`Play ${sound.name}`} onClick={() => play(sound.file)}><PlayArrowIcon /></IconButton></Box>
             <Box sx={cell}><TextInput label="Sound name" value={sound.name} onCommit={(name) => commit('audio', undefined, { ...audio, sfx: audio.sfx.map((s, i) => (i === index ? { ...s, name } : s)) })} /></Box>
             <Typography noWrap title={sound.file} sx={cell}>{sound.file}</Typography>
+            {sizeCell(sound)}
             <Box sx={cell}>
               <IconButton aria-label={`Remove ${sound.name} from the project`} onClick={() => commit('audio', undefined, { ...audio, sfx: audio.sfx.filter((_, i) => i !== index) })}><DeleteOutlinedIcon /></IconButton>
             </Box>

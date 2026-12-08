@@ -2,7 +2,7 @@
 
 An honest list of what does not work yet.
 
-- **Music in the studio:** MIDI, XM and MOD cannot be heard in the Audio list, only in the built game. There is no waveform or ROM-size estimate for audio.
+- **Music in the studio:** MIDI, XM and MOD cannot be heard in the Audio list, only in the built game. There is no waveform view. The [size of a track or sound](../guide/audio#size-in-the-rom) is an estimate that leaves out volume envelopes and a few fixed bytes.
 - **Aseprite files** are accepted as sprite images, but not previewed, and the build helper only converts PNG sheets for now.
 - **Entity properties:** the build does not check the values of a type's own properties yet. The [Problems panel](../guide/interface#problems) reports a stored value that does not fit its property (the wrong kind, an option the list does not have, a number outside its smallest and largest), but the build accepts it, and the game does not know the smallest and largest. Each own property costs 20 bytes on every placed entity of its type in the level data, and a text or list value adds its text, once. The [Build panel](../guide/build-and-play#level-data-use) counts it. See [Properties](../guide/entities#properties).
 - **Collision classes:** a game has at most 255, and a build with more fails. Classes can be added at the end and edited in [Project settings](../guide/project-settings#collision-classes), but not moved, because rooms paint collision by a class's place in the list. The first class cannot be deleted. Adding, deleting or renaming one needs a build.

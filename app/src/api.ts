@@ -1,4 +1,4 @@
-import type { ArtCosts, DocKind, Documents, Problem } from '@pecten-studio/core'
+import type { ArtCosts, AudioSizes, DocKind, Documents, Problem } from '@pecten-studio/core'
 import type { AgentAction } from '../../desktop/src/protocol.ts'
 
 export interface AssetFile {
@@ -13,6 +13,8 @@ export interface Bundle {
   assets: AssetFile[]
   /** Tiles and palettes of the tileset and background images, worked out by the server. */
   art: ArtCosts
+  /** What each track and sound effect takes in the ROM, by `audioSizeKey`. */
+  audioSizes: AudioSizes
 }
 
 export interface RomInfo {
