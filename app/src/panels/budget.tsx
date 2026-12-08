@@ -2,7 +2,7 @@
 // counts them, so an author sees a limit coming while painting rather than at the build.
 import Box from '@mui/material/Box'
 import Tooltip from '@mui/material/Tooltip'
-import { BG_PALETTES, MAX_BG_TILES, artKey, artLookup, budgetState, imageBudget, roomBudget } from '@pecten-studio/core'
+import { BG_PALETTES, MAX_BG_TILES, MAX_SPRITES, MAX_SPRITE_TILES, artKey, artLookup, budgetState, imageBudget, roomBudget, roomSpriteBudget } from '@pecten-studio/core'
 import type { RoomBudget } from '@pecten-studio/core'
 import { useMemo } from 'react'
 import { useStudio } from '../store.ts'
@@ -56,6 +56,29 @@ export function RoomBudgetReadout({ id }: { id: string }) {
   const budget = useMemo(() => (docs && art ? roomBudget(docs, id, artLookup(art)) : null), [docs, art, id])
   if (!budget || !docs) return null
   return <BudgetReadout tiles={budget.tiles} palettes={budget.palettes} detail={roomDetail(docs.rooms[id]!.name, budget)} />
+}
+
+/** A room's sprites and sprite tiles, following its entities as they are placed. */
+export function RoomSpriteReadout({ id }: { id: string }) {
+  const docs = useStudio((s) => s.bundle?.docs)
+  const sizes = useStudio((s) => s.bundle?.sheets)
+  const budget = useMemo(() => (docs && sizes ? roomSpriteBudget(docs, id, sizes) : null), [docs, sizes, id])
+  if (!budget) return null
+  const { objects, tiles, sheets, unread } = budget
+  const detail =
+    `One sprite for each of the ${objects} entities here that has one, and every frame of each sheet they use, counted once: ` +
+    `${sheets.map((s) => `${s.name} ${s.tiles}`).join(', ') || 'none'}. ` +
+    (unread.length ? `Not counted, as the image was not read: ${unread.join(', ')}. ` : '') +
+    `The GBA shows ${MAX_SPRITES} sprites at once and holds ${MAX_SPRITE_TILES} sprite tiles. What the game's code draws itself is not counted.`
+  return (
+    <Tooltip title={detail}>
+      <Box component="span" role="status" aria-label={`Sprite budget: ${objects} of ${MAX_SPRITES} sprites, ${tiles} of ${MAX_SPRITE_TILES} sprite tiles`} sx={{ display: 'inline-flex', gap: 0.75 }}>
+        <Count label="sprites" used={objects} limit={MAX_SPRITES} />
+        <Box component="span" sx={{ color: 'text.secondary' }}>·</Box>
+        <Count label="sprite tiles" used={tiles} limit={MAX_SPRITE_TILES} />
+      </Box>
+    </Tooltip>
+  )
 }
 
 /** A tileset's own tiles and palettes, as the build converts its image. */
