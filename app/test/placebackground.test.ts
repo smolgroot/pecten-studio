@@ -28,6 +28,7 @@ function bundle(): Bundle {
     assets: [],
     art: {},
     audioSizes: {},
+    sheets: {},
   } as unknown as Bundle
 }
 

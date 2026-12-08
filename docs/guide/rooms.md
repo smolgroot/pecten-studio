@@ -150,6 +150,17 @@ The readout updates as soon as a stroke ends. It turns amber from 90% of a limit
 
 A room over a limit is listed in Problems on the room, with the build helper's wording, for example "its backgrounds need 16 palettes and tileset "tiles" 1, which is 17; the GBA has 16 for backgrounds. Use fewer colour combinations in the pictures". A background picture that cannot be converted is reported on the first room, by id, that shows it. To go back under, use fewer colours or fewer distinct tiles in the pictures, or paint with fewer different tiles.
 
+## Sprite budget
+
+The GBA shows 128 sprites at once and holds 1024 tiles of 8x8 pixels for them. Beside the tile and palette budget, the toolbar shows what this room's entities need, such as "8/128 sprites · 24/1024 sprite tiles":
+
+- **Sprites:** one for each placed entity whose type has a sprite.
+- **Sprite tiles:** all the frames of each [sprite](./sprites) those entities use. A sprite counts once, however many entities or types use it. Two sprites cut from the same image count twice.
+
+The readout changes as you place and remove entities, turns amber from 90% of a limit and red past it. Hover it to see the tiles of each sprite.
+
+A room over a limit is listed in Problems as a warning, not an error: the build does not stop. The game only draws what is near the screen and only keeps the frames it is showing, so a large room may stay within the limits in play. Both numbers count the room's own entities. Sprites your game's code draws itself (the player when no entity stands for it, a score, shots, spawned enemies) and entities of a neighbouring room in view come on top.
+
 ## Darkening layers
 
 A dimmed layer is drawn darker, so what is in front of it stands out: a dialogue box, the player, a pause menu. You choose which layers are dimmed and how dark they are.
