@@ -1,4 +1,4 @@
-import type { ArtCosts, DocKind, Documents, Problem } from '@pecten-studio/core'
+import type { ArtCosts, DocKind, Documents, Problem, SheetSizes } from '@pecten-studio/core'
 import type { AgentAction } from '../../desktop/src/protocol.ts'
 
 export interface AssetFile {
@@ -13,6 +13,8 @@ export interface Bundle {
   assets: AssetFile[]
   /** Tiles and palettes of the tileset and background images, worked out by the server. */
   art: ArtCosts
+  /** Sizes of the sprite sheet images, worked out by the server. */
+  sheets: SheetSizes
 }
 
 export interface RomInfo {

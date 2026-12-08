@@ -6,6 +6,8 @@ import { behaviourCatalogue, behaviourEntityProblems, behaviourTypeProblems, isB
 import { propertyAllows, propertyMisfit } from './properties.ts'
 import { refProblems } from './refs.ts'
 import { rleLength } from './rle.ts'
+import { spriteBudgetProblems } from './spritebudget.ts'
+import type { SheetSizes } from './spritebudget.ts'
 import { MAX_SCREEN_LAYERS, SCREEN, SPRITE_SIZES, docPath } from './schema.ts'
 import type { Audio, GameBehaviours, Project, Room, Sprite, Tileset, World } from './schema.ts'
 
@@ -38,9 +40,10 @@ function duplicates(ids: string[]): string[] {
 
 /**
  * Every problem across the documents. With `art`, the cost of the tileset and
- * background images, the tile and palette budgets are checked too.
+ * background images, the tile and palette budgets are checked too; with `sheets`, the
+ * sizes of the sprite sheet images, each room's sprite budget.
  */
-export function validateProject(docs: Documents, assetExists: (path: string) => boolean, art?: ArtLookup): Problem[] {
+export function validateProject(docs: Documents, assetExists: (path: string) => boolean, art?: ArtLookup, sheets?: SheetSizes): Problem[] {
   const problems: Problem[] = []
   const add = (severity: Problem['severity'], file: string, message: string) => problems.push({ severity, file, message })
   const needAsset = (file: string, path: string) => {
@@ -182,5 +185,6 @@ export function validateProject(docs: Documents, assetExists: (path: string) => 
   for (const { file, message } of refProblems(docs)) add('error', file, message)
 
   if (art) problems.push(...budgetProblems(docs, art))
+  if (sheets) problems.push(...spriteBudgetProblems(docs, sheets))
   return problems
 }

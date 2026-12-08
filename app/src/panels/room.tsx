@@ -42,7 +42,7 @@ import { BehaviourOverrides } from './behaviours.tsx'
 import { ImportButton } from './common.tsx'
 import { DimLevel, DimToggle } from './dim.tsx'
 import { EntityIdField, EntityMarker, RefInput, RefLines, commitRooms } from './entitymap.tsx'
-import { RoomBudgetReadout } from './budget.tsx'
+import { RoomBudgetReadout, RoomSpriteReadout } from './budget.tsx'
 import { ProblemMarks } from './marks.tsx'
 import { Divider, GridOverlay, Message, ToolButton, Viewport, useImage } from './views.tsx'
 import { alpha } from '@mui/material/styles'
@@ -169,7 +169,7 @@ export function RoomEditor({ id }: { id: string }) {
     : `${room.width}×${room.height} screens · ${room.entities.length} entities${entity !== null ? ' · 1 selected' : ''}`
 
   return (
-    <Viewport initialZoom={2} tools={tools} info={info} status={<RoomBudgetReadout id={id} />} scroller={scroller} touchAction={tool === 'pan' ? 'pan-x pan-y' : 'none'}>
+    <Viewport initialZoom={2} tools={tools} info={info} status={<Box sx={{ display: 'flex', gap: 2 }}><RoomBudgetReadout id={id} /><RoomSpriteReadout id={id} /></Box>} scroller={scroller} touchAction={tool === 'pan' ? 'pan-x pan-y' : 'none'}>
       {(zoom) => image && <Surface id={id} room={room} tileset={tileset} image={image} zoom={zoom} scroller={scroller} hover={hover} setHover={setHover} />}
     </Viewport>
   )
