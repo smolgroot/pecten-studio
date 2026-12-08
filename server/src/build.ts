@@ -1,8 +1,8 @@
 // Runs the project's build commands and reports their output as it comes.
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
-import { readFile, stat } from 'node:fs/promises'
-import { Project, docPath, readSection, romBreakdown } from '@pecten-studio/core'
+import { readFile, rm, stat } from 'node:fs/promises'
+import { DIAGNOSTICS_FILE, Project, docPath, readSection, romBreakdown } from '@pecten-studio/core'
 import type { RomBreakdown } from '@pecten-studio/core'
 import { writeDebugMap } from './debugmap.ts'
 import { hashInputs, writeRecord } from './freshness.ts'
@@ -101,6 +101,9 @@ export class Builder {
         .load()
         .then((bundle) => hashInputs(this.project, bundle.docs))
         .catch(() => null)
+      // The last build's problems. The build helper does not run again when nothing it
+      // reads changed, which only happens after a run that found none.
+      await rm(this.project.resolve(DIAGNOSTICS_FILE), { force: true })
     } finally {
       this.starting = false
     }

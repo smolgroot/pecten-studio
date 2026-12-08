@@ -17,6 +17,21 @@ Output is streamed live. A failed build is marked and its exit code shown; a suc
 
 The same builds can be run from the command line; see [Command line and MCP](./agents).
 
+### Build problems in Problems {#build-problems}
+
+What a build finds wrong is also listed in the [Problems panel](./interface#problems), so you do not have to read the output. A problem the studio had already listed in the same words appears once. Clicking one opens the item at the spot, outlined in red:
+
+| The problem is about | Clicking it opens |
+| --- | --- |
+| A tile of a tileset, such as one with too many colours | The tileset, at that tile |
+| A tile of a background picture, or a pixel of a sprite sheet | The picture in the [pixel editor](./pixel-editor), at that spot |
+| An entity of a room | The room, with the entity selected |
+| A tile a room's layer uses and the tileset does not have | The room, at the first such cell |
+
+Other problems open the document they are in. Once you change that document or its image, the build's report about it is dropped: build again to check. A build from the command line shows in the studio after the next change in the game folder, or a reload of the page.
+
+The build helper writes these to `target/pecten-studio/diagnostics.json` in the game folder on every run: for each problem its `file`, `message` and, where known, the position `at` (`asset`, `tile`, `pixel`, `cell` or `entity`). Tools can read it.
+
 ### ROM size {#rom-size}
 
 Under the buttons, the panel says for each built ROM how large it is and where the bytes go:

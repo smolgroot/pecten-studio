@@ -12,6 +12,7 @@ import { useStudio } from '../store.ts'
 import { ui } from '../theme.ts'
 import { TilesetBudgetReadout } from './budget.tsx'
 import { UndoButtons } from './common.tsx'
+import { ProblemMarks } from './marks.tsx'
 import { Divider, GridOverlay, Message, Viewport, useImage } from './views.tsx'
 
 function useColourCount(image: HTMLImageElement | null | 'error'): number | null {
@@ -118,6 +119,7 @@ export function TilesetEditor({ id }: { id: string }) {
             )
           })}
           <GridOverlay stepX={TILE * zoom} stepY={TILE * zoom} colour="rgba(255,255,255,0.18)" />
+          <ProblemMarks selection={{ kind: 'tileset', id }} zoom={zoom} />
         </Box>
       )}
     </Viewport>

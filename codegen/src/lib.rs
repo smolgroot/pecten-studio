@@ -14,6 +14,7 @@
 //! and `include_audio!`. Problems in the project fail the build with a list of them.
 
 pub mod behaviours;
+pub mod diagnostics;
 mod image;
 mod model;
 mod refs;
@@ -30,6 +31,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use diagnostics::{Places, Spot};
 use pecten_studio_rt::{
     behaviour::declare::Declaration,
     data::{
@@ -110,7 +112,7 @@ pub fn build_with(behaviours: &[&'static Declaration]) {
     // New and deleted documents count too: cargo looks through the whole folder.
     println!("cargo:rerun-if-changed={}", project.join("studio").display());
     println!("cargo:rerun-if-changed={}", manifest.join("src/declarations.rs").display());
-    match generate(&Options { project, out, behaviours: behaviours.to_vec() }) {
+    match diagnostics::generate_reporting(&Options { project, out, behaviours: behaviours.to_vec() }) {
         Ok(report) => {
             for input in report.inputs {
                 println!("cargo:rerun-if-changed={}", input.display());
@@ -242,6 +244,11 @@ fn write_game_behaviours(project: &Path, game: &[&Declaration], problems: &mut V
 }
 
 pub fn generate(options: &Options) -> Result<Report, Error> {
+    convert(options, &mut Places::default())
+}
+
+/// [`generate`], also noting in `places` where the problems are that have a spot.
+fn convert(options: &Options, places: &mut Places) -> Result<Report, Error> {
     let docs = model::load(&options.project).map_err(Error)?;
     let mut problems = Vec::new();
     let mut summary = Vec::new();
@@ -263,7 +270,7 @@ pub fn generate(options: &Options) -> Result<Report, Error> {
     let types = &docs.project.entity_types;
     // Entities by id, numbered as the game numbers them, for the references that name them.
     let entity_ids = refs::by_id(&docs);
-    refs::problems(&docs, &mut problems);
+    refs::problems(&docs, &mut problems, places);
     let room_ids: Vec<&String> = docs.rooms.keys().collect();
     let tileset_ids: Vec<&String> = docs.tilesets.keys().collect();
     let sprite_ids: Vec<&String> = docs.sprites.keys().collect();
@@ -294,11 +301,13 @@ pub fn generate(options: &Options) -> Result<Report, Error> {
     let mut tileset_rows = Vec::new();
     for (index, (id, tileset)) in docs.tilesets.iter().enumerate() {
         let file = format!("studio/tilesets/{id}.json");
-        let converted = image::Image::load(&asset(&tileset.image, &mut inputs)).and_then(|image| image::tileset(&image));
+        let loaded = image::Image::load(&asset(&tileset.image, &mut inputs));
+        let width = loaded.as_ref().map_or(0, |image| image.width);
+        let converted = loaded.map_err(image::Failure::from).and_then(|image| image::tileset(&image));
         let tiles = match converted {
             Ok(tiles) => tiles,
             Err(problem) => {
-                problems.push(format!("{file}: {}: {problem}", tileset.image));
+                places.push(&mut problems, format!("{file}: {}: {problem}", tileset.image), problem.spot(&tileset.image, width));
                 tile_classes.push(Vec::new());
                 tile_counts.push(0);
                 tileset_palettes.push(0);
@@ -306,14 +315,19 @@ pub fn generate(options: &Options) -> Result<Report, Error> {
             }
         };
         if tiles.count() > MAX_TILES {
-            problems.push(format!("{file}: {} has {} tiles; a GBA background can address {MAX_TILES}", tileset.image, tiles.count()));
+            let line = format!("{file}: {} has {} tiles; a GBA background can address {MAX_TILES}", tileset.image, tiles.count());
+            places.push(&mut problems, line, Spot::image(&tileset.image));
         }
         let mut by_tile = vec![0u8; tiles.count()];
         for (tile, class) in &tileset.collision {
             match (tile.parse::<usize>().ok().filter(|&t| t < tiles.count()), classes.iter().position(|c| &c.id == class)) {
                 (Some(tile), Some(class)) => by_tile[tile] = class as u8,
                 (None, _) => problems.push(format!("{file}: collision is set for tile {tile}, which the image does not have")),
-                (_, None) => problems.push(format!("{file}: tile {tile} uses unknown collision class \"{class}\"")),
+                (Some(tile), None) => places.push(
+                    &mut problems,
+                    format!("{file}: tile {tile} uses unknown collision class \"{class}\""),
+                    Spot::tile(&tileset.image, tile as u32, width),
+                ),
             }
         }
         write(&format!("tileset_{id}.4bpp"), &tiles.data, &mut problems);
@@ -350,10 +364,12 @@ pub fn generate(options: &Options) -> Result<Report, Error> {
             problems.push(format!("{room_file}: background {file} is not a PNG"));
             continue;
         }
-        let picture = match image::Image::load(&asset(file, &mut inputs)).and_then(|image| image::background(&image)) {
+        let loaded = image::Image::load(&asset(file, &mut inputs));
+        let width = loaded.as_ref().map_or(0, |image| image.width);
+        let picture = match loaded.map_err(image::Failure::from).and_then(|image| image::background(&image)) {
             Ok(picture) => picture,
             Err(problem) => {
-                problems.push(format!("{room_file}: background {file}: {problem}"));
+                places.push(&mut problems, format!("{room_file}: background {file}: {problem}"), problem.spot(file, width));
                 continue;
             }
         };
@@ -398,11 +414,15 @@ pub fn generate(options: &Options) -> Result<Report, Error> {
             continue;
         };
         let mut layers = Vec::new();
-        for layer in &room.layers {
+        for (number, layer) in room.layers.iter().enumerate() {
             match decode(&layer.data, cells) {
                 Some(layer_cells) => {
-                    if let Some(&bad) = layer_cells.iter().find(|&&cell| cell as usize > tile_counts[tileset]) {
-                        problems.push(format!("{file}: layer \"{}\" uses tile {}, which tileset \"{}\" does not have", layer.name, bad - 1, room.tileset));
+                    // A tileset that did not convert has no count to check against.
+                    let count = tile_counts[tileset];
+                    if let Some(at) = layer_cells.iter().position(|&cell| count > 0 && cell as usize > count) {
+                        let line =
+                            format!("{file}: layer \"{}\" uses tile {}, which tileset \"{}\" does not have", layer.name, layer_cells[at] - 1, room.tileset);
+                        places.push(&mut problems, line, Spot::cell(number, at as u32 % cols, at as u32 / cols));
                     }
                     layers.push(layer_cells);
                 }
@@ -446,9 +466,10 @@ pub fn generate(options: &Options) -> Result<Report, Error> {
         let mut entities = Vec::new();
         for (n, entity) in room.entities.iter().enumerate() {
             let Some(kind) = types.iter().position(|t| t.id == entity.kind) else {
-                problems.push(format!("{file}: entity {n} has unknown type \"{}\"", entity.kind));
+                places.push(&mut problems, format!("{file}: entity {n} has unknown type \"{}\"", entity.kind), Spot::entity(n));
                 continue;
             };
+            let before = problems.len();
             behaviours::check_entity(&file, n, &types[kind], entity, &catalogue, &mut problems);
             let mut props: Vec<(&str, Prop)> = types[kind]
                 .props
@@ -476,8 +497,10 @@ pub fn generate(options: &Options) -> Result<Report, Error> {
             props.extend(behaviours::values(&types[kind], &catalogue, &entity.props).unwrap_or_default());
             let (Ok(x), Ok(y)) = (i16::try_from(entity.x), i16::try_from(entity.y)) else {
                 problems.push(format!("{file}: entity {n} is at ({}, {}); positions run from -32768 to 32767", entity.x, entity.y));
+                places.since(before, &problems, Spot::entity(n));
                 continue;
             };
+            places.since(before, &problems, Spot::entity(n));
             entities.push(EntityData { kind: kind as u16, x, y, props });
         }
         let world = docs.world.rooms.iter().find(|p| &p.room == id).map(|p| (p.x as i16, p.y as i16));
@@ -583,7 +606,7 @@ pub fn generate(options: &Options) -> Result<Report, Error> {
                         Some(shared_palettes.len() - 1)
                     }
                     Err(problem) => {
-                        problems.push(format!("{file}: {path}: {problem}"));
+                        places.push(&mut problems, format!("{file}: {path}: {problem}"), Spot::image(path));
                         continue;
                     }
                 },
@@ -593,10 +616,10 @@ pub fn generate(options: &Options) -> Result<Report, Error> {
             Some(n) => image::sheet_in(image, width, height, &shared_palettes[n].1),
             None => image::sheet(image, width, height),
         };
-        let sheet = match image::Image::load(&asset(&sprite.image, &mut inputs)).and_then(|image| cut(&image)) {
+        let sheet = match image::Image::load(&asset(&sprite.image, &mut inputs)).map_err(image::Failure::from).and_then(|image| cut(&image)) {
             Ok(sheet) => sheet,
             Err(problem) => {
-                problems.push(format!("{file}: {}: {problem}", sprite.image));
+                places.push(&mut problems, format!("{file}: {}: {problem}", sprite.image), problem.spot(&sprite.image, 0));
                 continue;
             }
         };

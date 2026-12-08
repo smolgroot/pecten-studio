@@ -60,7 +60,7 @@ async function check(project: ProjectFolder, builder: Builder, mode: BuildMode):
   const bundle = await project.load()
   const exists = (rel: string) => existsSync(project.resolve(rel))
   const checked = new Set(validateProject(bundle.docs, exists).map((p) => `${p.file}\n${p.message}`))
-  const unread = bundle.problems.filter((p) => p.severity === 'error' && !checked.has(`${p.file}\n${p.message}`))
+  const unread = bundle.problems.filter((p) => p.severity === 'error' && p.source !== 'build' && !checked.has(`${p.file}\n${p.message}`))
   if (unread.length) return { status: 'invalid', rom: rom.path, problems: unread.map((p) => `${p.file}: ${p.message}`) }
 
   const file = project.resolve(rom.path)
