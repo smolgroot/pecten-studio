@@ -243,6 +243,14 @@ fn write_game_behaviours(project: &Path, game: &[&Declaration], problems: &mut V
     }
 }
 
+/// Reads a PNG and converts it, with its width (0 if it could not be read) for placing
+/// a problem at a tile.
+fn load_and_convert<T>(path: &Path, convert: fn(&image::Image) -> Result<T, image::Failure>) -> (u32, Result<T, image::Failure>) {
+    let loaded = image::Image::load(path);
+    let width = loaded.as_ref().map_or(0, |image| image.width);
+    (width, loaded.map_err(image::Failure::from).and_then(|image| convert(&image)))
+}
+
 pub fn generate(options: &Options) -> Result<Report, Error> {
     convert(options, &mut Places::default())
 }
@@ -301,9 +309,7 @@ fn convert(options: &Options, places: &mut Places) -> Result<Report, Error> {
     let mut tileset_rows = Vec::new();
     for (index, (id, tileset)) in docs.tilesets.iter().enumerate() {
         let file = format!("studio/tilesets/{id}.json");
-        let loaded = image::Image::load(&asset(&tileset.image, &mut inputs));
-        let width = loaded.as_ref().map_or(0, |image| image.width);
-        let converted = loaded.map_err(image::Failure::from).and_then(|image| image::tileset(&image));
+        let (width, converted) = load_and_convert(&asset(&tileset.image, &mut inputs), image::tileset);
         let tiles = match converted {
             Ok(tiles) => tiles,
             Err(problem) => {
@@ -364,9 +370,8 @@ fn convert(options: &Options, places: &mut Places) -> Result<Report, Error> {
             problems.push(format!("{room_file}: background {file} is not a PNG"));
             continue;
         }
-        let loaded = image::Image::load(&asset(file, &mut inputs));
-        let width = loaded.as_ref().map_or(0, |image| image.width);
-        let picture = match loaded.map_err(image::Failure::from).and_then(|image| image::background(&image)) {
+        let (width, converted) = load_and_convert(&asset(file, &mut inputs), image::background);
+        let picture = match converted {
             Ok(picture) => picture,
             Err(problem) => {
                 places.push(&mut problems, format!("{room_file}: background {file}: {problem}"), problem.spot(file, width));
@@ -495,13 +500,14 @@ fn convert(options: &Options, places: &mut Places) -> Result<Report, Error> {
             // Its behaviours' properties come after the type's own; a missing or bad value
             // has been reported above.
             props.extend(behaviours::values(&types[kind], &catalogue, &entity.props).unwrap_or_default());
-            let (Ok(x), Ok(y)) = (i16::try_from(entity.x), i16::try_from(entity.y)) else {
+            let position = i16::try_from(entity.x).ok().zip(i16::try_from(entity.y).ok());
+            if position.is_none() {
                 problems.push(format!("{file}: entity {n} is at ({}, {}); positions run from -32768 to 32767", entity.x, entity.y));
-                places.since(before, &problems, Spot::entity(n));
-                continue;
-            };
-            places.since(before, &problems, Spot::entity(n));
-            entities.push(EntityData { kind: kind as u16, x, y, props });
+            }
+            places.spot_added_since(before, &problems, Spot::entity(n));
+            if let Some((x, y)) = position {
+                entities.push(EntityData { kind: kind as u16, x, y, props });
+            }
         }
         let world = docs.world.rooms.iter().find(|p| &p.room == id).map(|p| (p.x as i16, p.y as i16));
         let music = room.music.as_ref().and_then(|track| match docs.audio.tracks.iter().position(|t| &t.id == track) {

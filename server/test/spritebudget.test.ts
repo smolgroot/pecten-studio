@@ -1,9 +1,9 @@
 // The sprite budget from the sheets on disk: their sizes go with the project, and a
 // room over a limit is warned about.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { roomSpriteBudget } from '@pecten-studio/core'
+import { Room, Sprite, newProject, roomSpriteBudget } from '@pecten-studio/core'
 import { PNG } from 'pngjs'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ProjectFolder } from '../src/project.ts'
@@ -34,5 +34,18 @@ describe('sprite budget of a loaded project', () => {
     // 65 frames of 16 tiles are over the 1024.
     sheet(65 * 32)
     expect(await budget()).toMatchObject({ tiles: 1040, warnings: 1 })
+  })
+})
+
+describe('a sheet\'s tiles', () => {
+  it('are counted as the build cuts them', () => {
+    const { cases } = JSON.parse(readFileSync(new URL('../../codegen/fixture/sprite-tiles.json', import.meta.url), 'utf8'))
+    const type = { id: 'walker', name: 'Walker', colour: '#000000', sprite: 'walker', props: [], behaviours: [] }
+    const room = Room.parse({ version: 1, name: 'R', width: 1, height: 1, tileset: 't', layers: [{ name: 'L', data: [600, 0] }], entities: [{ type: 'walker', x: 0, y: 0 }] })
+    for (const { sheet: [width, height], frame: [w, h], tiles } of cases) {
+      const sprite = Sprite.parse({ version: 1, name: 'Walker', image: 'assets/walker.png', frame: { width: w, height: h }, anchor: { x: 0, y: 0 } })
+      const docs = { project: { ...newProject('T').project!, entityTypes: [type] }, tilesets: {}, sprites: { walker: sprite }, rooms: { r: room } }
+      expect(roomSpriteBudget(docs, 'r', { 'assets/walker.png': { width, height } })!.tiles, `${width}x${height} in ${w}x${h}`).toBe(tiles)
+    }
   })
 })

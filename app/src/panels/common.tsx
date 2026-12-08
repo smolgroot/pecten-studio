@@ -51,8 +51,3 @@ export function UndoButtons() {
 export function nameFromPath(path: string): string {
   return path.split('/').pop()!.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim() || 'Untitled'
 }
-
-/** A file or ROM size in the unit that reads best. */
-export function formatSize(bytes: number): string {
-  return bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`
-}

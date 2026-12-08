@@ -64,7 +64,7 @@ export class Builder {
   /** What is read from inside each ROM, by path, kept while the file's size and time stay the same. */
   private contents = new Map<string, { size: number; modified: number; read: Pick<RomInfo, 'data' | 'breakdown'> }>()
 
-  private async inside(path: string, size: number, modified: number): Promise<Pick<RomInfo, 'data' | 'breakdown'>> {
+  private async romContents(path: string, size: number, modified: number): Promise<Pick<RomInfo, 'data' | 'breakdown'>> {
     const known = this.contents.get(path)
     if (known && known.size === size && known.modified === modified) return known.read
     const file = await readFile(this.project.resolve(path)).catch(() => null)
@@ -82,7 +82,7 @@ export class Builder {
       const path = build?.[`${mode}Rom`]
       if (!path) continue
       const info = await stat(this.project.resolve(path)).catch(() => null)
-      if (info?.isFile()) roms[mode] = { path, size: info.size, modified: info.mtimeMs, ...(await this.inside(path, info.size, info.mtimeMs)) }
+      if (info?.isFile()) roms[mode] = { path, size: info.size, modified: info.mtimeMs, ...(await this.romContents(path, info.size, info.mtimeMs)) }
     }
     return { ...this.state, roms }
   }

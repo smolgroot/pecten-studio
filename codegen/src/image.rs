@@ -330,6 +330,19 @@ mod tests {
         assert!(palette_file(&Image::from_pixels(17, 1, vec![rgb(1); 17])).is_err());
     }
 
+    /// The studio's sprite budget reads the same cases in `server/test/spritebudget.test.ts`.
+    #[test]
+    fn a_sheet_has_the_tiles_the_studio_counts() {
+        let fixture: serde_json::Value = serde_json::from_str(include_str!("../fixture/sprite-tiles.json")).unwrap();
+        for case in fixture["cases"].as_array().unwrap() {
+            let pair = |key: &str| [0, 1].map(|n| case[key][n].as_u64().unwrap() as u32);
+            let ([width, height], [w, h]) = (pair("sheet"), pair("frame"));
+            let image = Image::from_pixels(width, height, vec![CLEAR; (width * height) as usize]);
+            let tiles = sheet(&image, w, h).map_or(0, |sheet| sheet.data.len() / TILE_BYTES);
+            assert_eq!(tiles as u64, case["tiles"].as_u64().unwrap(), "{case}");
+        }
+    }
+
     /// An image of `codegen/fixture/budget.json`: colours as `#rrggbb` or `#rrggbbaa`,
     /// rows of colour numbers, `.` for transparent.
     fn fixture_image(case: &serde_json::Value) -> Image {

@@ -1,0 +1,11 @@
+{
+ "note": "Bytes a sound effect takes: the samples of the data chunk, each as wide as blockAlign / channels, as agb's WAV reader counts them. Read by codegen/src/romsize.rs and server/test/audiosize.test.ts.",
+ "cases": [
+  { "name": "8-bit mono", "channels": 1, "blockAlign": 1, "bits": 8, "dataBytes": 1000, "bytes": 1000 },
+  { "name": "16-bit mono", "channels": 1, "blockAlign": 2, "bits": 16, "dataBytes": 2000, "bytes": 1000 },
+  { "name": "24-bit stereo", "channels": 2, "blockAlign": 6, "bits": 24, "dataBytes": 6000, "bytes": 2000 },
+  { "name": "16 bits kept in 4 bytes", "channels": 1, "blockAlign": 4, "bits": 16, "dataBytes": 4000, "bytes": 1000 },
+  { "name": "an odd chunk before the data", "channels": 1, "blockAlign": 1, "bits": 8, "dataBytes": 11, "junk": 3, "bytes": 11 },
+  { "name": "cut short", "channels": 1, "blockAlign": 1, "bits": 8, "dataBytes": 100, "cut": 40, "bytes": 60 }
+ ]
+}

@@ -1,8 +1,8 @@
 // The Audio page's sizes arrive with the project, and follow the files as they change.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { audioSizeKey, audioTotal, newProject } from '@pecten-studio/core'
+import { audioSizeKey, audioTotal, newProject, soundEffectSize } from '@pecten-studio/core'
 import { afterEach, describe, expect, it } from 'vitest'
 import { ProjectFolder } from '../src/project.ts'
 
@@ -51,5 +51,27 @@ describe('audio sizes with the project', () => {
 
     writeFileSync(path.join(root, 'assets/coin.wav'), wav(3000))
     expect(audioTotal(docs.audio, (await folder.load()).audioSizes)).toEqual({ bytes: 3500, unknown: 2 })
+  })
+})
+
+/** A RIFF chunk, padded to an even length. */
+const chunk = (id: string, body: Buffer) => {
+  const size = Buffer.alloc(4)
+  size.writeUInt32LE(body.length)
+  return Buffer.concat([Buffer.from(id), size, body, Buffer.alloc(body.length % 2)])
+}
+
+describe('a sound effect\'s size', () => {
+  it('is counted as the build helper counts it', () => {
+    const { cases } = JSON.parse(readFileSync(new URL('../../codegen/fixture/wav.json', import.meta.url), 'utf8'))
+    for (const c of cases) {
+      const fmt = Buffer.alloc(16)
+      for (const [at, value] of [[0, 1], [2, c.channels], [12, c.blockAlign], [14, c.bits]] as const) fmt.writeUInt16LE(value, at)
+      fmt.writeUInt32LE(10512, 4)
+      fmt.writeUInt32LE(10512 * c.blockAlign, 8)
+      const junk = c.junk ? [chunk('JUNK', Buffer.alloc(c.junk))] : []
+      const file = chunk('RIFF', Buffer.concat([Buffer.from('WAVE'), chunk('fmt ', fmt), ...junk, chunk('data', Buffer.alloc(c.dataBytes))]))
+      expect(soundEffectSize(file.subarray(0, file.length - (c.cut ?? 0))), c.name).toEqual({ bytes: c.bytes })
+    }
   })
 })

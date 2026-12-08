@@ -131,7 +131,7 @@ pub(crate) fn problems(docs: &Documents, problems: &mut Vec<String>, places: &mu
                     Some(_) => {}
                 }
             }
-            places.since(before, problems, Spot::entity(index));
+            places.spot_added_since(before, problems, Spot::entity(index));
         }
     }
 }

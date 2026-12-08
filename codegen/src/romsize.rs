@@ -62,12 +62,57 @@ pub(crate) fn wav_bytes(path: &Path) -> usize {
     while let Some(header) = file.get(at..at + 8) {
         let length = u32::from_le_bytes([header[4], header[5], header[6], header[7]]) as usize;
         match &header[..4] {
-            b"fmt " => sample_bytes = file.get(at + 22).map_or(0, |&bits| usize::from(bits).div_ceil(8)),
-            b"data" => return length.checked_div(sample_bytes).unwrap_or(0),
+            // The width of one channel's sample, as agb's reader takes it: the frame's
+            // bytes over the channels, whatever the bits per sample say.
+            b"fmt " if length >= 16 => {
+                let field = |n: usize| file.get(at + 8 + n..at + 10 + n).map_or(0, |b| usize::from(u16::from_le_bytes([b[0], b[1]])));
+                sample_bytes = field(12).checked_div(field(2)).unwrap_or(0);
+            }
+            b"data" => return length.min(file.len() - at - 8).checked_div(sample_bytes).unwrap_or(0),
             _ => {}
         }
         // Chunks start on even bytes.
         at += 8 + length + length % 2;
     }
     0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn chunk(id: &[u8], body: &[u8]) -> Vec<u8> {
+        let mut out = [id, &(body.len() as u32).to_le_bytes(), body].concat();
+        out.resize(out.len() + body.len() % 2, 0);
+        out
+    }
+
+    /// The studio's estimate reads the same cases in `server/test/audiosize.test.ts`.
+    #[test]
+    fn a_wav_takes_the_bytes_the_studio_estimates() {
+        let fixture: serde_json::Value = serde_json::from_str(include_str!("../fixture/wav.json")).unwrap();
+        let path = std::env::temp_dir().join(format!("pecten-studio-build-wav-{}", std::process::id()));
+        for case in fixture["cases"].as_array().unwrap() {
+            let number = |key: &str| case[key].as_u64().unwrap_or(0);
+            let (channels, align) = (number("channels") as u16, number("blockAlign") as u16);
+            let fmt = [
+                &1u16.to_le_bytes()[..],
+                &channels.to_le_bytes(),
+                &10512u32.to_le_bytes(),
+                &(10512 * u32::from(align)).to_le_bytes(),
+                &align.to_le_bytes(),
+                &(number("bits") as u16).to_le_bytes(),
+            ]
+            .concat();
+            let mut body = [b"WAVE".to_vec(), chunk(b"fmt ", &fmt)].concat();
+            if number("junk") > 0 {
+                body.extend(chunk(b"JUNK", &vec![0; number("junk") as usize]));
+            }
+            body.extend(chunk(b"data", &vec![0; number("dataBytes") as usize]));
+            let file = chunk(b"RIFF", &body);
+            fs::write(&path, &file[..file.len() - number("cut") as usize]).unwrap();
+            assert_eq!(wav_bytes(&path) as u64, number("bytes"), "{case}");
+        }
+        fs::remove_file(path).ok();
+    }
 }

@@ -25,6 +25,8 @@ export type Spot = z.infer<typeof Spot>
 
 export const BuildDiagnostics = z.object({
   version: z.literal(1),
+  /** The build's inputs as it started, with their modification times in milliseconds. */
+  inputs: z.record(z.string(), z.number()),
   diagnostics: z.array(z.object({ file: z.string(), message: z.string(), at: Spot.optional() })),
 })
 export type BuildDiagnostics = z.infer<typeof BuildDiagnostics>

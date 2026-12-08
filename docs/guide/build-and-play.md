@@ -28,15 +28,17 @@ What a build finds wrong is also listed in the [Problems panel](./interface#prob
 | An entity of a room | The room, with the entity selected |
 | A tile a room's layer uses and the tileset does not have | The room, at the first such cell |
 
-Other problems open the document they are in. Once you change that document or its image, the build's report about it is dropped: build again to check. A build from the command line shows in the studio after the next change in the game folder, or a reload of the page.
+Other problems open the document they are in.
 
-The build helper writes these to `target/pecten-studio/diagnostics.json` in the game folder on every run: for each problem its `file`, `message` and, where known, the position `at` (`asset`, `tile`, `pixel`, `cell` or `entity`). Tools can read it.
+The build's report holds for the project as it was when the build started. Once you change, add or delete any studio document, a picture or sound one of them names, or a file of the game's code, all of the build's messages are dropped, since the fix may be anywhere: build again to check. That includes edits made while the build was running. Problems the studio finds itself stay listed. A build from the command line shows in the studio after the next change in the game folder, or a reload of the page.
+
+The build helper writes these to `target/pecten-studio/diagnostics.json` in the game folder on every run: for each problem its `file`, `message` and, where known, the position `at` (`asset`, `tile`, `pixel`, `cell` or `entity`), and in `inputs` the files the build read from with their modification times in milliseconds as it started. Tools can read it.
 
 ### ROM size {#rom-size}
 
 Under the buttons, the panel says for each built ROM how large it is and where the bytes go:
 
-> dev ROM · 100 KB: graphics 25 KB (25%), levels 5 KB (5%), music and sound 50 KB (50%), code and other 20 KB (20%)
+> dev ROM · 100.0 KB: graphics 25.0 KB (25%), levels 5.0 KB (5%), music and sound 50.0 KB (50%), code and other 20.0 KB (20%)
 
 | Part | What it counts |
 | --- | --- |

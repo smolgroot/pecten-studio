@@ -4,6 +4,7 @@
 // app/test/problemlink.test.ts checks that against real validation, so a reworded
 // message fails a test rather than the link. One the build placed in an image opens
 // where that image's pixels are (US-033).
+import { TILE } from '@pecten-studio/core'
 import type { Problem, Spot } from '@pecten-studio/core'
 import type { Selection } from './store.ts'
 
@@ -38,8 +39,6 @@ export interface Mark {
   title: string
   at: Spot
 }
-
-const TILE = 8
 
 /**
  * The spots to outline in the editor showing `selection`: those of the problems that
