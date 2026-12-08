@@ -42,6 +42,7 @@ function bundle(): Bundle {
     problems: [],
     assets: [],
     art: {},
+    sheets: {},
   } as unknown as Bundle
 }
 
