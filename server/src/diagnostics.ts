@@ -5,6 +5,12 @@ import { BuildDiagnostics, DIAGNOSTICS_FILE, STUDIO_DIR } from '@pecten-studio/c
 import { CRATE_FILES, CRATE_FOLDERS, walk } from './freshness.ts'
 import type { ProjectFolder } from './project.ts'
 
+/**
+ * The diagnostics file. Not through `resolve`: it is a fixed name in build output, and
+ * `target/` is often a link to a folder elsewhere.
+ */
+export const diagnosticsPath = (project: ProjectFolder): string => path.join(project.root, DIAGNOSTICS_FILE)
+
 /** The keys under which documents name pictures and sounds. */
 const ASSET_KEYS = ['image', 'palette', 'file', 'soundfont']
 
@@ -54,7 +60,7 @@ export async function buildInputs(project: ProjectFolder): Promise<Record<string
 export async function buildDiagnostics(project: ProjectFolder): Promise<BuildDiagnostics['diagnostics']> {
   let parsed
   try {
-    parsed = BuildDiagnostics.safeParse(JSON.parse(await readFile(project.resolve(DIAGNOSTICS_FILE), 'utf8')))
+    parsed = BuildDiagnostics.safeParse(JSON.parse(await readFile(diagnosticsPath(project), 'utf8')))
   } catch {
     return []
   }

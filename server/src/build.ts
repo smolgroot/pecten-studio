@@ -2,9 +2,10 @@
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import { readFile, rm, stat } from 'node:fs/promises'
-import { DIAGNOSTICS_FILE, Project, docPath, readSection, romBreakdown } from '@pecten-studio/core'
+import { Project, docPath, readSection, romBreakdown } from '@pecten-studio/core'
 import type { RomBreakdown } from '@pecten-studio/core'
 import { writeDebugMap } from './debugmap.ts'
+import { diagnosticsPath } from './diagnostics.ts'
 import { hashInputs, writeRecord } from './freshness.ts'
 import { HttpError } from './project.ts'
 import type { ProjectFolder } from './project.ts'
@@ -103,7 +104,7 @@ export class Builder {
         .catch(() => null)
       // The last build's problems. The build helper does not run again when nothing it
       // reads changed, which only happens after a run that found none.
-      await rm(this.project.resolve(DIAGNOSTICS_FILE), { force: true })
+      await rm(diagnosticsPath(this.project), { force: true })
     } finally {
       this.starting = false
     }

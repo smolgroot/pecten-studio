@@ -28,6 +28,8 @@ What a build finds wrong is also listed in the [Problems panel](./interface#prob
 | An entity of a room | The room, with the entity selected |
 | A tile a room's layer uses and the tileset does not have | The room, at the first such cell |
 
+![A build problem clicked in the Problems panel: the room open with the cell that uses a tile the tileset does not have outlined in red](/screenshots/build-problem.png)
+
 Other problems open the document they are in.
 
 The build's report holds for the project as it was when the build started. Once you change, add or delete any studio document, a picture or sound one of them names, or a file of the game's code, all of the build's messages are dropped, since the fix may be anywhere: build again to check. That includes edits made while the build was running. Problems the studio finds itself stay listed. A build from the command line shows in the studio after the next change in the game folder, or a reload of the page.

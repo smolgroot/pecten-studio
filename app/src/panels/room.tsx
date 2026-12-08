@@ -169,7 +169,7 @@ export function RoomEditor({ id }: { id: string }) {
     : `${room.width}×${room.height} screens · ${room.entities.length} entities${entity !== null ? ' · 1 selected' : ''}`
 
   return (
-    <Viewport initialZoom={2} tools={tools} info={info} status={<Box sx={{ display: 'flex', gap: 2 }}><RoomBudgetReadout id={id} /><RoomSpriteReadout id={id} /></Box>} scroller={scroller} touchAction={tool === 'pan' ? 'pan-x pan-y' : 'none'}>
+    <Viewport initialZoom={2} tools={tools} info={info} status={<Box sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 2 }}><RoomBudgetReadout id={id} /><RoomSpriteReadout id={id} /></Box>} scroller={scroller} touchAction={tool === 'pan' ? 'pan-x pan-y' : 'none'}>
       {(zoom) => image && <Surface id={id} room={room} tileset={tileset} image={image} zoom={zoom} scroller={scroller} hover={hover} setHover={setHover} />}
     </Viewport>
   )

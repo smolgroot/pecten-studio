@@ -1,6 +1,6 @@
 // The build helper's problems reach Problems (US-033). The diagnostics are the file the
 // helper writes for codegen/fixture/diagnostics, which a Rust test holds it to.
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -98,5 +98,17 @@ describe("the build's problems", () => {
     await report()
     await new Builder(project, () => undefined).run('dev')
     expect(existsSync(path.join(folder, FILE))).toBe(false)
+  })
+
+  it('work when target/ is a link to a folder elsewhere', async () => {
+    const elsewhere = mkdtempSync(path.join(tmpdir(), 'pecten-target-'))
+    symlinkSync(elsewhere, path.join(folder, 'target'), 'dir')
+    await report()
+    expect(await fromBuild()).not.toEqual([])
+    const settings = JSON.parse(readFileSync(path.join(folder, 'studio/project.json'), 'utf8'))
+    writeFileSync(path.join(folder, 'studio/project.json'), JSON.stringify({ ...settings, build: { ...settings.build, dev: 'true' } }))
+    await new Builder(project, () => undefined).run('dev')
+    expect(existsSync(path.join(folder, FILE))).toBe(false)
+    rmSync(elsewhere, { recursive: true, force: true })
   })
 })

@@ -109,7 +109,7 @@ export function Viewport({ initialZoom, maxZoom = MAX_ZOOM, tools, info, status,
         <Typography variant="body2" sx={{ width: '3.2em', textAlign: 'center' }}>{zoom * 100}%</Typography>
         <ToolButton title="Zoom in (Ctrl + wheel)" disabled={zoom >= maxZoom} onClick={() => setZoom(zoomIn(zoom))}><AddIcon /></ToolButton>
         <Typography variant="body2" color="text.secondary" noWrap sx={{ ml: 2, flex: 1, minWidth: 0 }}>{info}</Typography>
-        {status && <Typography variant="body2" component="div" sx={{ flexShrink: 0, ml: 1 }}>{status}</Typography>}
+        {status && <Typography variant="body2" component="div" sx={{ flexShrink: 0, maxWidth: '100%', ml: 1 }}>{status}</Typography>}
       </Box>
       <Box ref={area} sx={{ flex: 1, minHeight: 0, overflow: 'auto', p: 4, bgcolor: 'background.sunken', touchAction }}>{children(zoom)}</Box>
     </Box>
