@@ -38,6 +38,7 @@ import { api, fileUrl } from '../api.ts'
 import type { PatchResult, RomInfo, ToolchainReport } from '../api.ts'
 import { dataUseLine } from '../datause.ts'
 import { useGameLog } from '../gamelog.ts'
+import { breakdownLine } from '../romsize.ts'
 import { useStickToBottom } from '../stick.ts'
 import { useStudio } from '../store.ts'
 import { ui } from '../theme.ts'
@@ -106,6 +107,19 @@ function BuildSetup() {
   )
 }
 
+/** Where each built ROM's bytes go: see design/US-032.md. */
+function RomSizes({ roms }: { roms: Partial<Record<'dev' | 'release', RomInfo>> }) {
+  const lines = (['dev', 'release'] as const).flatMap((mode) => (roms[mode]?.breakdown ? [{ mode, text: breakdownLine(mode, roms[mode].breakdown) }] : []))
+  if (!lines.length) return null
+  return (
+    <Box sx={{ px: 2, py: 0.75, borderBottom: 1, borderColor: 'divider' }}>
+      {lines.map((line) => (
+        <Typography key={line.mode} variant="body2" color="text.secondary">{line.text}</Typography>
+      ))}
+    </Box>
+  )
+}
+
 /** How much of each built ROM's level data section is used: see design/US-006.md. */
 function DataUse({ roms }: { roms: Partial<Record<'dev' | 'release', RomInfo>> }) {
   const lines = (['dev', 'release'] as const).flatMap((mode) => (roms[mode] ? [{ mode, ...dataUseLine(mode, roms[mode].data) }] : []))
@@ -152,6 +166,7 @@ export function BuildPanel() {
         <Typography color={failed ? 'error' : 'text.secondary'} noWrap sx={{ flex: 1, minWidth: 0 }}>{status}</Typography>
       </Box>
       <BuildSetup />
+      <RomSizes roms={build?.roms ?? {}} />
       <DataUse roms={build?.roms ?? {}} />
       <Box
         ref={output.ref}
