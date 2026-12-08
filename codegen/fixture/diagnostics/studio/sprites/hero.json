@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "name": "Hero",
+  "image": "assets/hero.png",
+  "palette": "assets/palette.png",
+  "frame": {
+    "width": 16,
+    "height": 16
+  },
+  "anchor": {
+    "x": 8,
+    "y": 16
+  },
+  "animations": []
+}

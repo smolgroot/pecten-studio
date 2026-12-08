@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "name": "Plain",
+  "image": "assets/plain.png",
+  "collision": {
+    "1": "mud"
+  }
+}

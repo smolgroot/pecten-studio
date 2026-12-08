@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "diagnostics": [
+    {
+      "file": "studio/tilesets/crowded.json",
+      "message": "assets/crowded.png: tile 3 uses 17 colours; a GBA tile can use 15 plus transparency",
+      "at": {
+        "asset": "assets/crowded.png",
+        "tile": 3,
+        "pixel": {
+          "x": 8,
+          "y": 8
+        }
+      }
+    },
+    {
+      "file": "studio/tilesets/plain.json",
+      "message": "tile 1 uses unknown collision class \"mud\"",
+      "at": {
+        "asset": "assets/plain.png",
+        "tile": 1,
+        "pixel": {
+          "x": 8,
+          "y": 0
+        }
+      }
+    },
+    {
+      "file": "studio/rooms/a.json",
+      "message": "background assets/sky.png: tile 1 uses 17 colours; a GBA tile can use 15 plus transparency",
+      "at": {
+        "asset": "assets/sky.png",
+        "tile": 1,
+        "pixel": {
+          "x": 8,
+          "y": 0
+        }
+      }
+    },
+    {
+      "file": "studio/rooms/a.json",
+      "message": "layer \"Front\" uses tile 8, which tileset \"plain\" does not have",
+      "at": {
+        "cell": {
+          "layer": 0,
+          "x": 1,
+          "y": 1
+        }
+      }
+    },
+    {
+      "file": "studio/rooms/a.json",
+      "message": "entity 1 has unknown type \"ghost\"",
+      "at": {
+        "entity": 1
+      }
+    },
+    {
+      "file": "studio/sprites/hero.json",
+      "message": "assets/hero.png: pixel (9, 4) is #00f800, which its palette file does not have",
+      "at": {
+        "asset": "assets/hero.png",
+        "pixel": {
+          "x": 9,
+          "y": 4
+        }
+      }
+    }
+  ]
+}

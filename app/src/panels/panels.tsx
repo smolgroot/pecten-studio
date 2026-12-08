@@ -710,7 +710,7 @@ function AssetProperties({ path }: { path: string }) {
 
 export function ProblemsPanel() {
   const problems = useStudio((s) => s.bundle?.problems)
-  const select = useStudio((s) => s.select)
+  const openAt = useStudio((s) => s.openAt)
   if (!problems) return null
   if (problems.length === 0) return <Empty>No problems found.</Empty>
   return (
@@ -719,7 +719,7 @@ export function ProblemsPanel() {
         {problems.map((problem, i) => {
           const target = selectionForProblem(problem)
           return (
-            <ListItemButton key={i} disabled={!target} onClick={() => target && select(target)} sx={{ px: 2, alignItems: 'flex-start', '&.Mui-disabled': { opacity: 1 } }}>
+            <ListItemButton key={i} disabled={!target} onClick={() => target && openAt(target, problem.at)} sx={{ px: 2, alignItems: 'flex-start', '&.Mui-disabled': { opacity: 1 } }}>
               {problem.severity === 'error' ? <ErrorOutlineIcon sx={{ ...iconSx, color: 'error.main', mt: 0.25 }} /> : <WarningAmberIcon sx={{ ...iconSx, color: 'warning.main', mt: 0.25 }} />}
               <Typography sx={{ flex: 1, overflowWrap: 'anywhere' }}>
                 {problem.message}

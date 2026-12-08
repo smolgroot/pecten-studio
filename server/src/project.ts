@@ -4,7 +4,8 @@ import { mkdir, readFile, readdir, rename, stat, unlink, writeFile } from 'node:
 import path from 'node:path'
 import { AGENTS_FILE, SKILL_FILE, agentsGuide, claudeSkill, mcpServerEntry } from './agents.ts'
 import { AudioSizeCache } from './audiosizes.ts'
-import { AssetPath, GAME_BEHAVIOURS_FILE, GameBehaviours, Id, MULTI_DOCS, SINGLE_DOCS, STUDIO_DIR, artKey, artLookup, backgroundCost, docPath, newProject, schemaFor, tilesetCost, validateProject } from '@pecten-studio/core'
+import { buildDiagnostics } from './diagnostics.ts'
+import { AssetPath, GAME_BEHAVIOURS_FILE, GameBehaviours, Id, MULTI_DOCS, SINGLE_DOCS, STUDIO_DIR, artKey, artLookup, backgroundCost, docPath, newProject, schemaFor, tilesetCost, validateProject, withBuildProblems } from '@pecten-studio/core'
 import type { ArtCosts, ArtResult, ArtUse, AudioSizes, DocKind, Documents, MultiKind, Problem, SheetSizes, SingleKind } from '@pecten-studio/core'
 import { PNG } from 'pngjs'
 
@@ -179,7 +180,7 @@ export class ProjectFolder {
     const art = await this.artCosts(docs)
     const sheets = await this.sheetSizes(docs)
     problems.push(...validateProject(docs, exists, artLookup(art), sheets))
-    return { folder: path.basename(this.root), initialised, docs, problems, assets, art, sheets, audioSizes: await this.audio.sizes(docs.audio, (rel) => this.resolve(rel)) }
+    return { folder: path.basename(this.root), initialised, docs, problems: withBuildProblems(problems, await buildDiagnostics(this)), assets, art, sheets, audioSizes: await this.audio.sizes(docs.audio, (rel) => this.resolve(rel)) }
   }
 
   /** The game's own behaviours, which its build writes; none until a build of a game that has some. */
