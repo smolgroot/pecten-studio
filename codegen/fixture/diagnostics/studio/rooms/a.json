@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "name": "A",
+  "width": 1,
+  "height": 1,
+  "tileset": "plain",
+  "layers": [
+    {
+      "name": "Front",
+      "data": [
+        31,
+        0,
+        1,
+        9,
+        568,
+        0
+      ]
+    }
+  ],
+  "backgrounds": [
+    {
+      "image": "assets/sky.png",
+      "parallax": {
+        "x": 0,
+        "y": 0
+      }
+    }
+  ],
+  "entities": [
+    {
+      "type": "hero",
+      "x": 8,
+      "y": 8,
+      "props": {}
+    },
+    {
+      "type": "ghost",
+      "x": 16,
+      "y": 8,
+      "props": {}
+    }
+  ]
+}

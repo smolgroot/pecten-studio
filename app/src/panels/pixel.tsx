@@ -30,6 +30,7 @@ import { Field, Fields, NumberInput, TextInput } from '../fields.tsx'
 import { useStudio } from '../store.ts'
 import { BAR, ui } from '../theme.ts'
 import { ImageBudgetReadout } from './budget.tsx'
+import { ProblemMarks } from './marks.tsx'
 import { Divider, Message, ToolButton, Viewport } from './views.tsx'
 import { alpha } from '@mui/material/styles'
 import { colours as chrome } from '../colours.ts'
@@ -553,6 +554,7 @@ export function PixelEditor({ path }: { path: string }) {
               <canvas ref={canvas} width={img.width} height={img.height} className="pixelated" style={{ width: '100%', height: '100%', display: 'block' }} />
               {showGrid && zoom >= 4 && <Grid step={zoom} colour="rgba(255,255,255,0.12)" />}
               {showTiles && <Grid step={TILE * zoom} colour={alpha(chrome.focus, 0.35)} />}
+              <ProblemMarks selection={{ kind: 'asset', id: path }} zoom={zoom} />
               <Box ref={hover} sx={{ position: 'absolute', display: 'none', pointerEvents: 'none', outline: '1px solid #fff', boxShadow: '0 0 0 1px #000', mixBlendMode: 'difference' }} />
             </Box>
           )}
