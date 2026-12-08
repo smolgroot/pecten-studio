@@ -63,7 +63,7 @@ The browser's back and forward move between the items you opened: after followin
 
 ## Problems
 
-Problems are collected across the whole project and listed in the Problems panel. Click one to open the item it belongs to. A problem about an entity type, its properties or its behaviours opens that type on the [Entities page](./entities). They cover:
+Problems are collected across the whole project and listed in the Problems panel. Click one to open the item it belongs to, at the spot when the [last build said where](./build-and-play#build-problems). A problem about an entity type, its properties or its behaviours opens that type on the [Entities page](./entities). They cover:
 
 - missing files and unknown references;
 - rooms with the wrong amount of tile data;

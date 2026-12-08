@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { Audio, MultiKind, Project, Room, Sprite, StartSpot, Tileset, World } from '@pecten-studio/core'
+import type { Audio, MultiKind, Project, Room, Sprite, Spot, StartSpot, Tileset, World } from '@pecten-studio/core'
 import { api, watchFiles } from './api.ts'
 import { GroupLinks } from './groupundo.ts'
 import type { Companion } from './groupundo.ts'
@@ -160,6 +160,11 @@ interface StudioState {
    * panel's Play or Reset button goes back to the start room.
    */
   playFrom: { spot: StartSpot; n: number } | null
+  /** A spot to scroll to in the item `key` names, clicked in Problems; `n` counts clicks. */
+  spot: { key: string; at: Spot; n: number } | null
+  /** Opens an item, at a spot of it if one is given. */
+  openAt: (selection: Selection, at?: Spot) => void
+  clearSpot: () => void
   /** Opens the Play panel and starts the game at a spot. */
   playFromHere: (spot: StartSpot) => void
   clearPlayFrom: () => void
@@ -264,6 +269,12 @@ export const useStudio = create<StudioState>((set, get) => {
       if (!failed) agentTimer = setTimeout(() => set({ agent: null }), AGENT_SHOWN_MS)
     },
     dismissAgent: () => set({ agent: null }),
+    spot: null,
+    openAt: (selection, at) => {
+      set((state) => ({ spot: at ? { key: selectionKey(selection), at, n: (state.spot?.n ?? 0) + 1 } : null }))
+      get().select(selection)
+    },
+    clearSpot: () => set({ spot: null }),
     playFrom: null,
     playFromHere: (spot) => {
       set((state) => ({ playFrom: { spot, n: (state.playFrom?.n ?? 0) + 1 } }))
@@ -366,6 +377,8 @@ export const useStudio = create<StudioState>((set, get) => {
           } else if (message.type === 'build-started') set({ build: { running: true, mode: message.mode, command: message.command, exitCode: null, stopped: false, seconds: null, log: [], roms: build?.roms ?? {} } })
           else if (message.type === 'build-log') set({ build: build && { ...build, log: [...build.log, ...message.lines].slice(-5000) } })
           else set({ build: message.status })
+          // The build's problems are in its output folder, which is not watched.
+          if (message.type === 'build-finished') void get().load()
           if (message.type === 'build-started' || message.type === 'build-finished' || message.type === 'rom-patched') get().refreshRom()
         },
       ),

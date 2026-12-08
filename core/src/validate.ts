@@ -1,6 +1,7 @@
 // Checks across documents: the references and sizes a single schema cannot see.
 import { budgetProblems } from './budget.ts'
 import type { ArtLookup } from './budget.ts'
+import type { Spot } from './diagnostics.ts'
 import { behaviourCatalogue, behaviourEntityProblems, behaviourTypeProblems, isBehaviourProp } from './behaviours.ts'
 import { propertyAllows, propertyMisfit } from './properties.ts'
 import { refProblems } from './refs.ts'
@@ -13,6 +14,10 @@ export interface Problem {
   /** File the problem is in, relative to the game folder. */
   file: string
   message: string
+  /** Where it is, when the last build said. */
+  at?: Spot
+  /** Set on a problem only the last build reported. */
+  source?: 'build'
 }
 
 /** Every document of a project that parsed. A missing or broken one is absent and reported separately. */

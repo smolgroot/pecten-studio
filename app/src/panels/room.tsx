@@ -43,6 +43,7 @@ import { ImportButton } from './common.tsx'
 import { DimLevel, DimToggle } from './dim.tsx'
 import { EntityIdField, EntityMarker, RefInput, RefLines, commitRooms } from './entitymap.tsx'
 import { RoomBudgetReadout } from './budget.tsx'
+import { ProblemMarks } from './marks.tsx'
 import { Divider, GridOverlay, Message, ToolButton, Viewport, useImage } from './views.tsx'
 import { alpha } from '@mui/material/styles'
 import { colours } from '../colours.ts'
@@ -531,6 +532,7 @@ function Surface({ id, room, tileset, image, zoom, scroller, hover, setHover }: 
       {showGrid && zoom >= 2 && <GridOverlay stepX={cell} stepY={cell} colour="rgba(255,255,255,0.07)" />}
       {/* Screen boundaries: the units a room is sized in. */}
       <GridOverlay stepX={SCREEN.width * zoom} stepY={SCREEN.height * zoom} colour={alpha(colours.focus, 0.6)} />
+      <ProblemMarks selection={{ kind: 'room', id }} zoom={zoom} entities={room.entities} onReveal={({ entity }) => entity !== undefined && set({ tool: 'entity', entity, picking: null })} />
       {showRefs && entityTypes && (
         <RefLines room={room} links={links} types={entityTypes} sprites={sprites} zoom={zoom} selected={editor.entity} pointer={pickDef ? pointer : null} width={cols * TILE} height={rows * TILE} />
       )}
