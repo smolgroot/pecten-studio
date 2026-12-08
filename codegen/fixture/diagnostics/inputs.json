@@ -1,0 +1,14 @@
+[
+  "assets/crowded.png",
+  "assets/hero.png",
+  "assets/palette.png",
+  "assets/plain.png",
+  "assets/sky.png",
+  "studio/audio.json",
+  "studio/project.json",
+  "studio/rooms/a.json",
+  "studio/sprites/hero.json",
+  "studio/tilesets/crowded.json",
+  "studio/tilesets/plain.json",
+  "studio/world.json"
+]

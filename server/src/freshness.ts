@@ -22,10 +22,10 @@ export interface BuildRecord {
 type Kind = 'rust' | 'sprite' | 'audio' | 'asset'
 
 /** The crate's own files: what cargo compiles besides the studio's crates. */
-const CRATE_FILES = ['Cargo.toml', 'Cargo.lock', 'build.rs', 'rust-toolchain.toml', 'rust-toolchain']
-const CRATE_FOLDERS = ['src', '.cargo']
+export const CRATE_FILES = ['Cargo.toml', 'Cargo.lock', 'build.rs', 'rust-toolchain.toml', 'rust-toolchain']
+export const CRATE_FOLDERS = ['src', '.cargo']
 
-async function walk(project: ProjectFolder, rel: string, out: string[]): Promise<void> {
+export async function walk(project: ProjectFolder, rel: string, out: string[]): Promise<void> {
   const entries = await readdir(project.resolve(rel), { withFileTypes: true }).catch(() => [])
   for (const entry of entries) {
     const child = `${rel}/${entry.name}`

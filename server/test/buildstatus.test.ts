@@ -64,3 +64,16 @@ describe('level data use in the build status', () => {
     expect((await builder.status()).roms.dev?.data).toEqual(section ? { used: section.used, capacity: section.capacity } : null)
   })
 })
+
+describe('ROM size breakdown in the build status', () => {
+  it('comes with each ROM, from its size records', async () => {
+    const bytes = rom(1200, 4096)
+    const view = new DataView(bytes.buffer)
+    bytes.set([...'PECTSIZE'].map((c) => c.charCodeAt(0)), 0)
+    view.setUint32(8, 1, true)
+    view.setUint32(12, 1, true)
+    view.setUint32(16, 100, true)
+    writeFileSync(path.join(folder, 'dev.gba'), bytes)
+    expect((await builder.status()).roms.dev?.breakdown).toEqual({ graphics: 100, levels: 4096, music: 0, code: bytes.length - 4196 })
+  })
+})

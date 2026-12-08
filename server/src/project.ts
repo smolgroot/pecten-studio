@@ -3,8 +3,10 @@ import { existsSync, realpathSync } from 'node:fs'
 import { mkdir, readFile, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { AGENTS_FILE, SKILL_FILE, agentsGuide, claudeSkill, mcpServerEntry } from './agents.ts'
-import { AssetPath, GAME_BEHAVIOURS_FILE, GameBehaviours, Id, MULTI_DOCS, SINGLE_DOCS, STUDIO_DIR, artKey, artLookup, backgroundCost, docPath, newProject, schemaFor, tilesetCost, validateProject } from '@pecten-studio/core'
-import type { ArtCosts, ArtResult, ArtUse, DocKind, Documents, MultiKind, Problem, SingleKind } from '@pecten-studio/core'
+import { AudioSizeCache } from './audiosizes.ts'
+import { buildDiagnostics } from './diagnostics.ts'
+import { AssetPath, GAME_BEHAVIOURS_FILE, GameBehaviours, Id, MULTI_DOCS, SINGLE_DOCS, STUDIO_DIR, artKey, artLookup, backgroundCost, docPath, newProject, schemaFor, tilesetCost, validateProject, withBuildProblems } from '@pecten-studio/core'
+import type { ArtCosts, ArtResult, ArtUse, AudioSizes, DocKind, Documents, MultiKind, Problem, SheetSizes, SingleKind } from '@pecten-studio/core'
 import { PNG } from 'pngjs'
 
 export class HttpError extends Error {
@@ -30,6 +32,10 @@ export interface Bundle {
   assets: AssetFile[]
   /** Tiles and palettes of the tileset and background images, for the editors' budgets. */
   art: ArtCosts
+  /** What each track and sound effect takes in the ROM, for the Audio page. */
+  audioSizes: AudioSizes
+  /** Sizes of the sprite sheet images, for the rooms' sprite budgets. */
+  sheets: SheetSizes
 }
 
 /** Folders never listed as assets: build output, dependencies, version control, and the documents themselves. */
@@ -44,6 +50,8 @@ export class ProjectFolder {
 
   /** Tile and palette costs of the images, kept until the file changes: decoding every PNG on each load would be slow. */
   private costs = new Map<string, { stamp: string; tileset?: ArtResult; background?: ArtResult }>()
+
+  private audio = new AudioSizeCache()
 
   constructor(root: string) {
     this.root = realpathSync(path.resolve(root))
@@ -78,6 +86,22 @@ export class ProjectFolder {
     for (const tileset of Object.values(docs.tilesets)) await read(tileset.image, 'tileset')
     const pictures = new Set(Object.values(docs.rooms).flatMap((room) => (room.backgrounds ?? []).map((b) => b.image)))
     for (const picture of pictures) if (picture.toLowerCase().endsWith('.png')) await read(picture, 'background')
+    return found
+  }
+
+  /** The size of each sprite's PNG sheet, from its header. One that cannot be read has none. */
+  async sheetSizes(docs: Documents): Promise<SheetSizes> {
+    const found: SheetSizes = {}
+    for (const { image } of Object.values(docs.sprites)) {
+      if (found[image] || !image.toLowerCase().endsWith('.png')) continue
+      try {
+        const bytes = await readFile(this.resolve(image))
+        // A PNG starts with its signature and the IHDR chunk, which opens with width and height.
+        if (bytes.toString('latin1', 12, 16) === 'IHDR') found[image] = { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) }
+      } catch {
+        // Missing or outside the folder: validation says so.
+      }
+    }
     return found
   }
 
@@ -154,8 +178,9 @@ export class ProjectFolder {
       }
     }
     const art = await this.artCosts(docs)
-    problems.push(...validateProject(docs, exists, artLookup(art)))
-    return { folder: path.basename(this.root), initialised, docs, problems, assets, art }
+    const sheets = await this.sheetSizes(docs)
+    problems.push(...validateProject(docs, exists, artLookup(art), sheets))
+    return { folder: path.basename(this.root), initialised, docs, problems: withBuildProblems(problems, await buildDiagnostics(this)), assets, art, sheets, audioSizes: await this.audio.sizes(docs.audio, (rel) => this.resolve(rel)) }
   }
 
   /** The game's own behaviours, which its build writes; none until a build of a game that has some. */

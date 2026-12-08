@@ -1,9 +1,11 @@
 // Runs the project's build commands and reports their output as it comes.
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
-import { readFile, stat } from 'node:fs/promises'
-import { Project, docPath, readSection } from '@pecten-studio/core'
+import { readFile, rm, stat } from 'node:fs/promises'
+import { Project, docPath, readSection, romBreakdown } from '@pecten-studio/core'
+import type { RomBreakdown } from '@pecten-studio/core'
 import { writeDebugMap } from './debugmap.ts'
+import { diagnosticsPath } from './diagnostics.ts'
 import { hashInputs, writeRecord } from './freshness.ts'
 import { HttpError } from './project.ts'
 import type { ProjectFolder } from './project.ts'
@@ -17,6 +19,8 @@ export interface RomInfo {
   modified: number
   /** Bytes of the level data section in use and its capacity; null if the ROM has none. */
   data: { used: number; capacity: number } | null
+  /** Where the ROM's bytes go; null if it was built without size records. */
+  breakdown: RomBreakdown | null
 }
 
 export interface BuildStatus {
@@ -58,17 +62,18 @@ export class Builder {
     return parsed.data.build
   }
 
-  /** Section sizes by ROM path, kept while the file's size and time stay the same. */
-  private sections = new Map<string, { size: number; modified: number; data: RomInfo['data'] }>()
+  /** What is read from inside each ROM, by path, kept while the file's size and time stay the same. */
+  private contents = new Map<string, { size: number; modified: number; read: Pick<RomInfo, 'data' | 'breakdown'> }>()
 
-  private async sectionUse(path: string, size: number, modified: number): Promise<RomInfo['data']> {
-    const known = this.sections.get(path)
-    if (known && known.size === size && known.modified === modified) return known.data
-    const bytes = await readFile(this.project.resolve(path)).catch(() => null)
-    const section = bytes ? readSection(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)) : null
-    const data = section ? { used: section.used, capacity: section.capacity } : null
-    this.sections.set(path, { size, modified, data })
-    return data
+  private async romContents(path: string, size: number, modified: number): Promise<Pick<RomInfo, 'data' | 'breakdown'>> {
+    const known = this.contents.get(path)
+    if (known && known.size === size && known.modified === modified) return known.read
+    const file = await readFile(this.project.resolve(path)).catch(() => null)
+    const bytes = file && new Uint8Array(file.buffer, file.byteOffset, file.byteLength)
+    const section = bytes ? readSection(bytes) : null
+    const read = { data: section ? { used: section.used, capacity: section.capacity } : null, breakdown: bytes ? romBreakdown(bytes) : null }
+    this.contents.set(path, { size, modified, read })
+    return read
   }
 
   async status(): Promise<BuildStatus> {
@@ -78,7 +83,7 @@ export class Builder {
       const path = build?.[`${mode}Rom`]
       if (!path) continue
       const info = await stat(this.project.resolve(path)).catch(() => null)
-      if (info?.isFile()) roms[mode] = { path, size: info.size, modified: info.mtimeMs, data: await this.sectionUse(path, info.size, info.mtimeMs) }
+      if (info?.isFile()) roms[mode] = { path, size: info.size, modified: info.mtimeMs, ...(await this.romContents(path, info.size, info.mtimeMs)) }
     }
     return { ...this.state, roms }
   }
@@ -97,6 +102,9 @@ export class Builder {
         .load()
         .then((bundle) => hashInputs(this.project, bundle.docs))
         .catch(() => null)
+      // The last build's problems. The build helper does not run again when nothing it
+      // reads changed, which only happens after a run that found none.
+      await rm(diagnosticsPath(this.project), { force: true })
     } finally {
       this.starting = false
     }

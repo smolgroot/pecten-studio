@@ -1,10 +1,13 @@
 // Checks across documents: the references and sizes a single schema cannot see.
 import { budgetProblems } from './budget.ts'
 import type { ArtLookup } from './budget.ts'
+import type { Spot } from './diagnostics.ts'
 import { behaviourCatalogue, behaviourEntityProblems, behaviourTypeProblems, isBehaviourProp } from './behaviours.ts'
 import { propertyAllows, propertyMisfit } from './properties.ts'
 import { refProblems } from './refs.ts'
 import { rleLength } from './rle.ts'
+import { spriteBudgetProblems } from './spritebudget.ts'
+import type { SheetSizes } from './spritebudget.ts'
 import { MAX_SCREEN_LAYERS, SCREEN, SPRITE_SIZES, docPath } from './schema.ts'
 import type { Audio, GameBehaviours, Project, Room, Sprite, Tileset, World } from './schema.ts'
 
@@ -13,6 +16,10 @@ export interface Problem {
   /** File the problem is in, relative to the game folder. */
   file: string
   message: string
+  /** Where it is, when the last build said. */
+  at?: Spot
+  /** Set on a problem only the last build reported. */
+  source?: 'build'
 }
 
 /** Every document of a project that parsed. A missing or broken one is absent and reported separately. */
@@ -33,9 +40,10 @@ function duplicates(ids: string[]): string[] {
 
 /**
  * Every problem across the documents. With `art`, the cost of the tileset and
- * background images, the tile and palette budgets are checked too.
+ * background images, the tile and palette budgets are checked too; with `sheets`, the
+ * sizes of the sprite sheet images, each room's sprite budget.
  */
-export function validateProject(docs: Documents, assetExists: (path: string) => boolean, art?: ArtLookup): Problem[] {
+export function validateProject(docs: Documents, assetExists: (path: string) => boolean, art?: ArtLookup, sheets?: SheetSizes): Problem[] {
   const problems: Problem[] = []
   const add = (severity: Problem['severity'], file: string, message: string) => problems.push({ severity, file, message })
   const needAsset = (file: string, path: string) => {
@@ -177,5 +185,6 @@ export function validateProject(docs: Documents, assetExists: (path: string) => 
   for (const { file, message } of refProblems(docs)) add('error', file, message)
 
   if (art) problems.push(...budgetProblems(docs, art))
+  if (sheets) problems.push(...spriteBudgetProblems(docs, sheets))
   return problems
 }

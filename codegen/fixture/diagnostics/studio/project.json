@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "name": "Diagnostics",
+  "build": {
+    "dev": "cargo build",
+    "release": "cargo build --release",
+    "devRom": "dist/dev.gba",
+    "releaseRom": "dist/release.gba"
+  },
+  "collisionClasses": [
+    {
+      "id": "empty",
+      "name": "Empty",
+      "colour": "#000000",
+      "kind": "empty"
+    }
+  ],
+  "entityTypes": [
+    {
+      "id": "hero",
+      "name": "Hero",
+      "colour": "#ffffff",
+      "props": []
+    }
+  ]
+}

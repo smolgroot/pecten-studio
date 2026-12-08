@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
+use crate::diagnostics::{Places, Spot};
 use crate::model::{Documents, Entity, EntityType, PropDef};
 
 /// An entity that has an id: where it is, its type, and its number in the game.
@@ -74,7 +75,7 @@ fn ref_defs(kind: &EntityType) -> impl Iterator<Item = &PropDef> {
 /// Every problem with the project's references: a limit naming a type there is not, an id
 /// two entities have, a value that is not an id, a reference to an id no entity has, and
 /// one to an entity of a type it may not point at.
-pub fn problems(docs: &Documents, problems: &mut Vec<String>) {
+pub(crate) fn problems(docs: &Documents, problems: &mut Vec<String>, places: &mut Places) {
     let types = &docs.project.entity_types;
     for kind in types {
         for def in ref_defs(kind) {
@@ -92,6 +93,7 @@ pub fn problems(docs: &Documents, problems: &mut Vec<String>) {
     for (room, doc) in &docs.rooms {
         let file = format!("studio/rooms/{room}.json");
         for (index, entity) in doc.entities.iter().enumerate() {
+            let before = problems.len();
             if let Some(first) = entity.id.as_deref().and_then(|id| ids.get(id))
                 && (first.room != room || first.index != index)
             {
@@ -103,8 +105,8 @@ pub fn problems(docs: &Documents, problems: &mut Vec<String>) {
                     first.room
                 ));
             }
-            let Some(kind) = types.iter().find(|t| t.id == entity.kind) else { continue };
-            for def in ref_defs(kind) {
+            // A type the project does not have has no references to check.
+            for def in types.iter().find(|t| t.id == entity.kind).into_iter().flat_map(ref_defs) {
                 let value = value_of(entity, def);
                 let id = match value {
                     Value::String(id) if id.is_empty() => continue,
@@ -129,6 +131,7 @@ pub fn problems(docs: &Documents, problems: &mut Vec<String>) {
                     Some(_) => {}
                 }
             }
+            places.spot_added_since(before, problems, Spot::entity(index));
         }
     }
 }

@@ -17,6 +17,7 @@ pub mod behaviour;
 pub mod data;
 pub mod debug;
 pub mod physics;
+pub mod romsize;
 
 #[cfg(feature = "agb")]
 pub mod gfx;

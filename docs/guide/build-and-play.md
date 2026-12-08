@@ -17,9 +17,45 @@ Output is streamed live. A failed build is marked and its exit code shown; a suc
 
 The same builds can be run from the command line; see [Command line and MCP](./agents).
 
+### Build problems in Problems {#build-problems}
+
+What a build finds wrong is also listed in the [Problems panel](./interface#problems), so you do not have to read the output. A problem the studio had already listed in the same words appears once. Clicking one opens the item at the spot, outlined in red:
+
+| The problem is about | Clicking it opens |
+| --- | --- |
+| A tile of a tileset, such as one with too many colours | The tileset, at that tile |
+| A tile of a background picture, or a pixel of a sprite sheet | The picture in the [pixel editor](./pixel-editor), at that spot |
+| An entity of a room | The room, with the entity selected |
+| A tile a room's layer uses and the tileset does not have | The room, at the first such cell |
+
+![A build problem clicked in the Problems panel: the room open with the cell that uses a tile the tileset does not have outlined in red](/screenshots/build-problem.png)
+
+Other problems open the document they are in.
+
+The build's report holds for the project as it was when the build started. Once you change, add or delete any studio document, a picture or sound one of them names, or a file of the game's code, all of the build's messages are dropped, since the fix may be anywhere: build again to check. That includes edits made while the build was running. Problems the studio finds itself stay listed. A build from the command line shows in the studio after the next change in the game folder, or a reload of the page.
+
+The build helper writes these to `target/pecten-studio/diagnostics.json` in the game folder on every run: for each problem its `file`, `message` and, where known, the position `at` (`asset`, `tile`, `pixel`, `cell` or `entity`), and in `inputs` the files the build read from with their modification times in milliseconds as it started. Tools can read it.
+
+### ROM size {#rom-size}
+
+Under the buttons, the panel says for each built ROM how large it is and where the bytes go:
+
+> dev ROM · 100.0 KB: graphics 25.0 KB (25%), levels 5.0 KB (5%), music and sound 50.0 KB (50%), code and other 20.0 KB (20%)
+
+| Part | What it counts |
+| --- | --- |
+| **graphics** | Tiles, palettes and maps of the tilesets, backgrounds and sprites. |
+| **levels** | The [level data section](../reference/data-section): rooms, collision, entities and the room it has to grow. |
+| **music and sound** | Tracks, with their samples and patterns, and sound effects. |
+| **code and other** | Everything else: the game's code, agb and its data. |
+
+The numbers are what your files take once converted. A file the game never uses may be left out of the ROM and is still counted.
+
+The line updates after each build. A game whose copy of the studio's crates is older than this breakdown has no line.
+
 ### Level data use {#level-data-use}
 
-Under the buttons, the panel has one line for each built ROM, saying how much of its [data section](../reference/data-section) the level data uses:
+Below that, the panel has one line for each built ROM, saying how much of its [data section](../reference/data-section) the level data uses:
 
 > dev ROM · level data 10,700 of 14,796 bytes (72%), 4,096 free
 

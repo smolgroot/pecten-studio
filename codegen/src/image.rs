@@ -5,12 +5,56 @@ use std::{
     path::Path,
 };
 
+use crate::diagnostics::Spot;
+
 pub const TILE: u32 = 8;
 /// Bytes of one 8x8 tile at 4 bits a pixel.
 pub const TILE_BYTES: usize = 32;
 /// Colours a tile or sprite can use beside transparency.
 const COLOURS: usize = 15;
 const PALETTES: usize = 16;
+
+/// Why an image cannot be converted, and the tile or pixel at fault if it is one.
+#[derive(Debug)]
+pub struct Failure {
+    message: String,
+    tile: Option<u32>,
+    pixel: Option<(u32, u32)>,
+}
+
+impl Failure {
+    fn tile(tile: u32, message: String) -> Self {
+        Self { message, tile: Some(tile), pixel: None }
+    }
+
+    /// The spot in `asset`, an image `width` pixels wide.
+    pub(crate) fn spot(&self, asset: &str, width: u32) -> Spot {
+        match (self.tile, self.pixel) {
+            (Some(tile), _) => Spot::tile(asset, tile, width),
+            (None, Some((x, y))) => Spot::pixel(asset, x, y),
+            (None, None) => Spot::image(asset),
+        }
+    }
+}
+
+impl From<String> for Failure {
+    fn from(message: String) -> Self {
+        Self { message, tile: None, pixel: None }
+    }
+}
+
+impl std::ops::Deref for Failure {
+    type Target = str;
+    fn deref(&self) -> &str {
+        &self.message
+    }
+}
+
+impl std::fmt::Display for Failure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
 
 pub struct Image {
     pub width: u32,
@@ -98,9 +142,9 @@ impl Tiles {
 }
 
 /// Cuts an image into 8x8 tiles and sorts their colours into at most 16 palettes of 15.
-pub fn tileset(image: &Image) -> Result<Tiles, String> {
+pub fn tileset(image: &Image) -> Result<Tiles, Failure> {
     if image.width % TILE != 0 || image.height % TILE != 0 {
-        return Err(format!("is {}x{} pixels; an image of tiles must be a multiple of 8 each way", image.width, image.height));
+        return Err(format!("is {}x{} pixels; an image of tiles must be a multiple of 8 each way", image.width, image.height).into());
     }
     let (cols, rows) = (image.width / TILE, image.height / TILE);
     let mut palettes: Vec<Vec<u16>> = Vec::new();
@@ -108,7 +152,7 @@ pub fn tileset(image: &Image) -> Result<Tiles, String> {
     for tile in 0..cols * rows {
         let colours = image.colours_in(tile % cols * TILE, tile / cols * TILE, TILE, TILE);
         if colours.len() > COLOURS {
-            return Err(format!("tile {tile} uses {} colours; a GBA tile can use {COLOURS} plus transparency", colours.len()));
+            return Err(Failure::tile(tile, format!("tile {tile} uses {} colours; a GBA tile can use {COLOURS} plus transparency", colours.len())));
         }
         // The palette that needs the fewest colours added to hold this tile's.
         let missing = |palette: &Vec<u16>| colours.iter().filter(|c| !palette.contains(c)).count();
@@ -120,8 +164,11 @@ pub fn tileset(image: &Image) -> Result<Tiles, String> {
                 palettes.len() - 1
             }
             None => {
-                return Err(format!(
-                    "tile {tile} needs a 17th palette; the tiles' colours must fit {PALETTES} palettes of {COLOURS}. Use fewer colour combinations across tiles"
+                return Err(Failure::tile(
+                    tile,
+                    format!(
+                        "tile {tile} needs a 17th palette; the tiles' colours must fit {PALETTES} palettes of {COLOURS}. Use fewer colour combinations across tiles"
+                    ),
                 ));
             }
         };
@@ -154,7 +201,7 @@ pub struct Picture {
 
 /// Cuts a background picture into tiles like a tileset, keeping one of each tile that
 /// repeats: video memory holds few tiles, and skies and walls are mostly repetition.
-pub fn background(image: &Image) -> Result<Picture, String> {
+pub fn background(image: &Image) -> Result<Picture, Failure> {
     let all = tileset(image)?;
     let mut tiles = Tiles { data: Vec::new(), tile_palettes: Vec::new(), palettes: all.palettes };
     let mut seen: HashMap<(u8, &[u8]), u16> = HashMap::new();
@@ -179,16 +226,16 @@ pub struct Sheet {
 
 /// Cuts a sprite sheet into frames of one size, all drawn with one 15-colour palette.
 /// A sheet with no transparent pixel has its background colour (its top-left pixel) cleared.
-pub fn sheet(image: &Image, width: u32, height: u32) -> Result<Sheet, String> {
+pub fn sheet(image: &Image, width: u32, height: u32) -> Result<Sheet, Failure> {
     let keyed = image.keyed();
     let image = keyed.as_ref().unwrap_or(image);
     if image.width < width || image.height < height {
-        return Err(format!("is {}x{} pixels, smaller than one {width}x{height} frame", image.width, image.height));
+        return Err(format!("is {}x{} pixels, smaller than one {width}x{height} frame", image.width, image.height).into());
     }
     let (cols, rows) = (image.width / width, image.height / height);
     let colours: Vec<u16> = image.colours_in(0, 0, cols * width, rows * height).into_iter().collect();
     if colours.len() > COLOURS {
-        return Err(format!("uses {} colours; a GBA sprite can use {COLOURS} plus transparency", colours.len()));
+        return Err(format!("uses {} colours; a GBA sprite can use {COLOURS} plus transparency", colours.len()).into());
     }
     let mut data = Vec::new();
     for frame in 0..cols * rows {
@@ -221,9 +268,9 @@ pub fn palette_file(image: &Image) -> Result<[u16; 16], String> {
 /// colour must be one of them. A sheet with a palette file says what it means, so a frame
 /// with no transparent pixel stays opaque: only a pixel's alpha makes it transparent, and
 /// no backdrop colour is guessed from the top-left corner as [`sheet`] does.
-pub fn sheet_in(image: &Image, width: u32, height: u32, palette: &[u16; 16]) -> Result<Sheet, String> {
+pub fn sheet_in(image: &Image, width: u32, height: u32, palette: &[u16; 16]) -> Result<Sheet, Failure> {
     if image.width < width || image.height < height {
-        return Err(format!("is {}x{} pixels, smaller than one {width}x{height} frame", image.width, image.height));
+        return Err(format!("is {}x{} pixels, smaller than one {width}x{height} frame", image.width, image.height).into());
     }
     let (cols, rows) = (image.width / width, image.height / height);
     for y in 0..rows * height {
@@ -232,7 +279,8 @@ pub fn sheet_in(image: &Image, width: u32, height: u32, palette: &[u16; 16]) -> 
                 && !palette[1..].contains(&c)
             {
                 let (r, g, b) = ((c & 31) << 3, (c >> 5 & 31) << 3, (c >> 10 & 31) << 3);
-                return Err(format!("pixel ({x}, {y}) is #{r:02x}{g:02x}{b:02x}, which its palette file does not have"));
+                let message = format!("pixel ({x}, {y}) is #{r:02x}{g:02x}{b:02x}, which its palette file does not have");
+                return Err(Failure { message, tile: None, pixel: Some((x, y)) });
             }
         }
     }
@@ -282,6 +330,19 @@ mod tests {
         assert!(palette_file(&Image::from_pixels(17, 1, vec![rgb(1); 17])).is_err());
     }
 
+    /// The studio's sprite budget reads the same cases in `server/test/spritebudget.test.ts`.
+    #[test]
+    fn a_sheet_has_the_tiles_the_studio_counts() {
+        let fixture: serde_json::Value = serde_json::from_str(include_str!("../fixture/sprite-tiles.json")).unwrap();
+        for case in fixture["cases"].as_array().unwrap() {
+            let pair = |key: &str| [0, 1].map(|n| case[key][n].as_u64().unwrap() as u32);
+            let ([width, height], [w, h]) = (pair("sheet"), pair("frame"));
+            let image = Image::from_pixels(width, height, vec![CLEAR; (width * height) as usize]);
+            let tiles = sheet(&image, w, h).map_or(0, |sheet| sheet.data.len() / TILE_BYTES);
+            assert_eq!(tiles as u64, case["tiles"].as_u64().unwrap(), "{case}");
+        }
+    }
+
     /// An image of `codegen/fixture/budget.json`: colours as `#rrggbb` or `#rrggbbaa`,
     /// rows of colour numbers, `.` for transparent.
     fn fixture_image(case: &serde_json::Value) -> Image {
@@ -312,7 +373,7 @@ mod tests {
         for case in fixture["images"].as_array().unwrap() {
             let name = case["name"].as_str().unwrap();
             let image = fixture_image(case);
-            let check = |what: &str, got: Result<(usize, usize), String>| {
+            let check = |what: &str, got: Result<(usize, usize), Failure>| {
                 let expected = &case[what];
                 match (got, expected["error"].as_str()) {
                     (Ok((tiles, palettes)), None) => {

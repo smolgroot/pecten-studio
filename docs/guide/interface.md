@@ -63,13 +63,14 @@ The browser's back and forward move between the items you opened: after followin
 
 ## Problems
 
-Problems are collected across the whole project and listed in the Problems panel. Click one to open the item it belongs to. A problem about an entity type, its properties or its behaviours opens that type on the [Entities page](./entities). They cover:
+Problems are collected across the whole project and listed in the Problems panel. Click one to open the item it belongs to, at the spot when the [last build said where](./build-and-play#build-problems). A problem about an entity type, its properties or its behaviours opens that type on the [Entities page](./entities). They cover:
 
 - missing files and unknown references;
 - rooms with the wrong amount of tile data;
 - overlapping rooms on the world map, or rooms outside a sized map;
 - sprite frames that are not a GBA size;
 - tilesets and rooms over the 1024 background tiles or 16 background palettes, and images the build could not convert (see [Rooms](./rooms#tile-and-palette-budget));
+- rooms whose entities need more than 128 sprites or 1024 sprite tiles, as a warning (see [Rooms](./rooms#sprite-budget));
 - entity types' behaviours: unknown ones, and properties missing, unknown or out of range (see [Behaviours](./making-a-game#giving-a-type-its-behaviours));
 - a value stored by a placed entity that does not fit its type's own property, such as a number for a boolean or an option the list does not have, and an integer default past 32 bits (see [Values that do not fit](./entities#property-misfit));
 - references between entities: a target no entity has, a target of a type the property may not point at, an id two entities have, and a type a property may point at that the project does not have (see [References between entities](./rooms#entity-references));
