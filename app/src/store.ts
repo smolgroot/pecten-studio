@@ -3,6 +3,7 @@ import type { Audio, MultiKind, Project, Room, Sprite, Spot, StartSpot, Tileset,
 import { api, watchFiles } from './api.ts'
 import { GroupLinks } from './groupundo.ts'
 import type { Companion } from './groupundo.ts'
+import { opened, saveRecent, withSavedRecent } from './recent.ts'
 import { toolName } from './tools.ts'
 import type { AgentMessage, BuildMessage, BuildStatus, Bundle, RomStatus } from './api.ts'
 import type { AgentAction } from '../../desktop/src/protocol.ts'
@@ -15,6 +16,11 @@ export interface Selection {
    * or for `entities` the entity type shown (none: the first).
    */
   id?: string
+}
+/** A music track or sound effect: a row of the Audio page, not an item of its own. */
+export interface SoundRef {
+  kind: 'track' | 'sfx'
+  id: string
 }
 export const selectionKey = (s: Selection): string => `${s.kind}:${s.id ?? ''}`
 /** The document tab a selection shows in: the Entities page is one tab whichever type it shows. */
@@ -165,6 +171,19 @@ interface StudioState {
   /** Opens an item, at a spot of it if one is given. */
   openAt: (selection: Selection, at?: Spot) => void
   clearSpot: () => void
+  /** The items opened, newest first, as selection keys; a sound is `track:<id>` or `sfx:<id>`. */
+  recent: string[]
+  /** Counts the times an item was asked to the front; see `show`. */
+  shown: number
+  /**
+   * Opens an item and brings it to the front even when it is already selected: its tab may
+   * be closed, or a phone may be showing another panel.
+   */
+  show: (selection: Selection) => void
+  /** The row marked on the Audio page; `n` counts requests. Null once another item opens. */
+  sound: (SoundRef & { n: number }) | null
+  /** Opens the Audio page at a track or sound effect. */
+  showSound: (sound: SoundRef) => void
   /** Opens the Play panel and starts the game at a spot. */
   playFromHere: (spot: StartSpot) => void
   clearPlayFrom: () => void
@@ -275,6 +294,19 @@ export const useStudio = create<StudioState>((set, get) => {
       get().select(selection)
     },
     clearSpot: () => set({ spot: null }),
+    recent: [selectionKey(selectionFromHash())],
+    shown: 0,
+    show: (selection) => {
+      get().select(selection)
+      set((state) => ({ shown: state.shown + 1, sound: null }))
+    },
+    sound: null,
+    showSound: ({ kind, id }) => {
+      // The sound stands for the Audio page in the recent list when it is what opened it.
+      const opensPage = get().selection.kind !== 'audio'
+      get().show({ kind: 'audio' })
+      set((state) => ({ sound: { kind, id, n: state.shown }, recent: opened(state.recent, `${kind}:${id}`, opensPage) }))
+    },
     playFrom: null,
     playFromHere: (spot) => {
       set((state) => ({ playFrom: { spot, n: (state.playFrom?.n ?? 0) + 1 } }))
@@ -332,7 +364,7 @@ export const useStudio = create<StudioState>((set, get) => {
             }
           }
         }
-        set({ bundle: { ...fresh, docs }, history, error: null })
+        set({ bundle: { ...fresh, docs }, history, error: null, ...(local ? {} : { recent: withSavedRecent(fresh.folder, get().recent) }) })
       } catch (error) {
         set({ error: (error as Error).message })
       }
@@ -346,7 +378,7 @@ export const useStudio = create<StudioState>((set, get) => {
     },
     select: (selection, options) => {
       if (selectionKey(selection) === selectionKey(get().selection)) return
-      set({ selection, notice: null })
+      set((state) => ({ selection, notice: null, sound: null, recent: opened(state.recent, selectionKey(selection), options?.replace) }))
       // After back, forward or a typed address, the address already names the item: writing
       // it again would add a step and lose the way forward.
       if (selectionKey(selectionFromHash()) === selectionKey(selection)) return
@@ -455,6 +487,10 @@ export const useStudio = create<StudioState>((set, get) => {
       }
     },
   }
+})
+
+useStudio.subscribe((now, before) => {
+  if (now.bundle && now.recent !== before.recent) saveRecent(now.bundle.folder, now.recent)
 })
 
 /** Whether the open document has steps to undo or redo. */

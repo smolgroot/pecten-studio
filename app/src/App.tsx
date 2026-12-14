@@ -14,6 +14,7 @@ import { AgentNotice } from './agentnotice.tsx'
 import { LogPanel } from './panels/log.tsx'
 import { ProblemCounts, ROM_COLOURS, romActionLabel } from './status.tsx'
 import { PalettePanel } from './panels/room.tsx'
+import { Finder, FinderButton } from './panels/finder.tsx'
 import { BAR } from './theme.ts'
 import { api } from './api.ts'
 import type { RomStatus } from './api.ts'
@@ -95,6 +96,7 @@ export function App() {
           <StackLayout />
         )}
       </Box>
+      {bundle?.initialised && <Finder />}
     </Box>
   )
 }
@@ -250,11 +252,12 @@ const dockComponents = {
 /** Desktop: panels dock, split and tab like an image editor's. Every opened item is a tab in the middle. */
 function DockLayout() {
   const selection = useStudio((s) => s.selection)
+  const asked = useStudio((s) => s.shown)
   const bundle = useStudio((s) => s.bundle)
   const [api, setApi] = useState<DockviewApi | null>(null)
   const firstDoc = useRef(selection)
 
-  // Open the selected item's tab, or bring it forward.
+  // Open the selected item's tab, or bring it forward; again when asked for while selected.
   useEffect(() => {
     if (!api) return
     const id = DOC_PREFIX + tabKey(selection)
@@ -273,7 +276,7 @@ function DockLayout() {
       params: selection,
       position: sibling ? { referencePanel: sibling.id, direction: 'within' } : { referencePanel: 'project', direction: 'right' },
     })
-  }, [api, selection])
+  }, [api, selection, asked])
 
   // The sidebar hides and comes back from the activity bar or Ctrl+B. Closing its tab hides it too.
   const hidden = useSidebar((s) => s.hidden)
@@ -363,14 +366,15 @@ function StackLayout() {
   const bundle = useStudio((s) => s.bundle)
   const problems = bundle?.problems.length ?? 0
   const [tab, setTab] = useState<'project' | 'document' | 'palette' | 'properties' | 'problems' | 'build' | 'log'>('document')
-  // Picking an item in the project list shows it.
-  const shown = useRef(selectionKey(selection))
+  // Picking an item in the project list shows it, as does finding one, open already or not.
+  const asked = useStudio((s) => s.shown)
+  const shown = useRef({ key: selectionKey(selection), asked })
   useEffect(() => {
-    if (shown.current !== selectionKey(selection)) {
-      shown.current = selectionKey(selection)
+    if (shown.current.key !== selectionKey(selection) || shown.current.asked !== asked) {
+      shown.current = { key: selectionKey(selection), asked }
       setTab('document')
     }
-  }, [selection])
+  }, [selection, asked])
 
   return (
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
@@ -383,21 +387,24 @@ function StackLayout() {
         {tab === 'build' && <BuildPanel />}
         {tab === 'log' && <LogPanel />}
       </Box>
-      <Tabs
-        value={tab}
-        onChange={(_event, value: typeof tab) => setTab(value)}
-        variant="scrollable"
-        scrollButtons={false}
-        sx={{ flexShrink: 0, minHeight: 44, bgcolor: 'background.bar', borderTop: 1, borderColor: 'divider', pb: 'env(safe-area-inset-bottom)' }}
-      >
-        <Tab value="project" label="Project" sx={{ minHeight: 44, minWidth: 0 }} />
-        <Tab value="document" label={selectionTitle(selection, bundle)} sx={{ minHeight: 44, minWidth: 0 }} />
-        {selection.kind === 'room' && <Tab value="palette" label="Tiles" sx={{ minHeight: 44, minWidth: 0 }} />}
-        <Tab value="properties" label="Properties" sx={{ minHeight: 44, minWidth: 0 }} />
-        <Tab value="build" label="Build" sx={{ minHeight: 44, minWidth: 0 }} />
-        <Tab value="log" label="Log" sx={{ minHeight: 44, minWidth: 0 }} />
-        <Tab value="problems" label={problems ? `Problems (${problems})` : 'Problems'} sx={{ minHeight: 44, minWidth: 0 }} />
-      </Tabs>
+      <Box sx={{ flexShrink: 0, display: 'flex', alignItems: 'center', bgcolor: 'background.bar', borderTop: 1, borderColor: 'divider', pb: 'env(safe-area-inset-bottom)' }}>
+        <Tabs
+          value={tab}
+          onChange={(_event, value: typeof tab) => setTab(value)}
+          variant="scrollable"
+          scrollButtons={false}
+          sx={{ flex: 1, minWidth: 0, minHeight: 44 }}
+        >
+          <Tab value="project" label="Project" sx={{ minHeight: 44, minWidth: 0 }} />
+          <Tab value="document" label={selectionTitle(selection, bundle)} sx={{ minHeight: 44, minWidth: 0 }} />
+          {selection.kind === 'room' && <Tab value="palette" label="Tiles" sx={{ minHeight: 44, minWidth: 0 }} />}
+          <Tab value="properties" label="Properties" sx={{ minHeight: 44, minWidth: 0 }} />
+          <Tab value="build" label="Build" sx={{ minHeight: 44, minWidth: 0 }} />
+          <Tab value="log" label="Log" sx={{ minHeight: 44, minWidth: 0 }} />
+          <Tab value="problems" label={problems ? `Problems (${problems})` : 'Problems'} sx={{ minHeight: 44, minWidth: 0 }} />
+        </Tabs>
+        <FinderButton touch />
+      </Box>
     </Box>
   )
 }

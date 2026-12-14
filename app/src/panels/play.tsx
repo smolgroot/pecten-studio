@@ -586,7 +586,8 @@ export function PlayView() {
 
   useEffect(() => {
     const down = (event: KeyboardEvent, on: boolean) => {
-      if (event.target instanceof HTMLElement && /^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName)) return
+      // A release counts wherever the focus went, or a key held while the finder opens stays down.
+      if (on && event.target instanceof HTMLElement && /^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName)) return
       // + and - zoom the screen, from Fit (0) through 1× to 6×; plain keys only, so
       // the browser's own Ctrl and Cmd zoom is left alone.
       if (on && !event.ctrlKey && !event.metaKey && !event.altKey && /^[-+=_]$/.test(event.key)) {

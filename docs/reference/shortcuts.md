@@ -7,6 +7,15 @@
 | `Ctrl+Z` | Undo in the open document (up to 200 steps; 100 in the pixel editor) |
 | `Ctrl+Shift+Z` | Redo |
 | `Ctrl+B` | Hide or show the Project panel |
+| `Ctrl+F` (`Cmd+F` on macOS) | [Find anything by name](../guide/interface#finding-by-name), also from a text field |
+
+## Find by name
+
+| Key | Action |
+| --- | --- |
+| `Up` / `Down` | Move through the results |
+| `Enter` | Open the highlighted result |
+| `Escape` | Close the box |
 
 ## Desktop app
 

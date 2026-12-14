@@ -35,11 +35,24 @@ The panel always fills the window's height and never scrolls as a whole. Each op
 
 ### The activity bar
 
-The thin strip of icons on the far left works like VS Code's. The top button, or `Ctrl+B`, hides the Project panel to give the editor the room and brings it back. Below it, the fixed pages (World, Project settings, Physics, Play, Audio, [Tools](./tools)) open in one click. The section icons (Rooms, Tilesets, Sprites, Entity types, Asset files) show the panel with that section open; clicking one whose section is already open folds it.
+The thin strip of icons on the far left works like VS Code's. The top button, or `Ctrl+B`, hides the Project panel to give the editor the room and brings it back. The magnifying glass [finds anything by name](#finding-by-name). Below them, the fixed pages (World, Project settings, Physics, Play, Audio, [Tools](./tools)) open in one click. The section icons (Rooms, Tilesets, Sprites, Entity types, Asset files) show the panel with that section open; clicking one whose section is already open folds it.
+
+## Finding by name
+
+Press `Ctrl+F` (`Cmd+F` on macOS), or click the magnifying glass on the activity bar, and type part of a name. The box finds rooms, tilesets, sprites, entity types, music tracks, sound effects, asset files and the fixed pages.
+
+![Finding an item by a few letters of its name](/screenshots/finder.png)
+
+- **A few letters are enough.** They have to be in order, but not next to each other: `cvrn` finds "Crystal Cavern". The letters that matched are highlighted.
+- **Names come first**, best of all those where a word starts with what you typed. Below them come items whose id or file path matches.
+- **Open a result** with `Enter` or a click; `Up` and `Down` move through the list, and `Escape` closes the box. A track or sound effect opens the Audio page with its row marked.
+- **With nothing typed**, the box lists the items you opened last, so `Ctrl+F` then `Enter` goes back to the one before. The list is kept in your browser, for each project.
+
+In a browser, `Ctrl+F` opens this box instead of the browser's own search of the page.
 
 ## Narrow screens and phones
 
-One panel is shown at a time, switched with the tabs along the bottom (Project, the open item, Tiles, Properties, Build, Log, Problems). Swipe the row to reach the ones off screen. Touch targets are larger.
+One panel is shown at a time, switched with the tabs along the bottom (Project, the open item, Tiles, Properties, Build, Log, Problems). Swipe the row to reach the ones off screen. The magnifying glass at its end [finds anything by name](#finding-by-name). Touch targets are larger.
 
 ![The studio at phone width](/screenshots/mobile.png)
 
