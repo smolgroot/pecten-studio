@@ -41,11 +41,13 @@ import type { Selection } from '../store.ts'
 import { useSidebar } from '../sidebar.ts'
 import type { SectionTitle } from '../sidebar.ts'
 import { BAR, ui } from '../theme.ts'
+import { isMac } from '../finder.ts'
 import { AudioEditor } from './audio.tsx'
 import { CollisionClasses } from './collision.tsx'
 import { EntitiesPage, TypePicture, typeSummary } from './entities.tsx'
 import { selectionForProblem } from '../problemlink.ts'
 import { MidiView } from './midi.tsx'
+import { FinderButton } from './finder.tsx'
 import { PhysicsEditor } from './physics.tsx'
 import { PixelEditor } from './pixel.tsx'
 import { PlayView } from './play.tsx'
@@ -60,11 +62,11 @@ import { TOOLS } from '../tools.ts'
 import { AssetView, Message, useImage } from './views.tsx'
 import { WorldEditor } from './world.tsx'
 
-const iconSx = { mr: 1.5, color: 'text.secondary', flexShrink: 0 } as const
+export const iconSx = { mr: 1.5, color: 'text.secondary', flexShrink: 0 } as const
 const tint = (color: string) => ({ ...iconSx, color }) as const
-const roomSx = tint('#4caf50')
-const tilesetSx = tint('#00bcd4')
-const spriteSx = tint('#2196f3')
+export const roomSx = tint('#4caf50')
+export const tilesetSx = tint('#00bcd4')
+export const spriteSx = tint('#2196f3')
 const audioFileSx = tint('#f44336')
 const imageFileSx = tint('#fdd835')
 const AUDIO_EXT = /\.(wav|mid|midi|sf2|xm|mod|mp3|ogg)$/i
@@ -233,11 +235,16 @@ function AddButton({ title, onClick, disabled }: { title: string; onClick: () =>
 type Asset = { path: string; size: number }
 type Dir = { dirs: Map<string, Dir>; files: Asset[] }
 
+/** A file's icon by what it holds. */
+export function AssetIcon({ path }: { path: string }) {
+  return AUDIO_EXT.test(path) ? <AudiotrackIcon sx={audioFileSx} /> : IMAGE_EXT.test(path) ? <ImageOutlinedIcon sx={imageFileSx} /> : <InsertDriveFileOutlinedIcon sx={iconSx} />
+}
+
 function AssetRow({ asset, label, indent }: { asset: Asset; label: string; indent?: number }) {
   return (
     <Row
       selection={{ kind: 'asset', id: asset.path }}
-      icon={AUDIO_EXT.test(asset.path) ? <AudiotrackIcon sx={audioFileSx} /> : IMAGE_EXT.test(asset.path) ? <ImageOutlinedIcon sx={imageFileSx} /> : <InsertDriveFileOutlinedIcon sx={iconSx} />}
+      icon={<AssetIcon path={asset.path} />}
       label={label}
       detail={formatSize(asset.size)}
       indent={indent}
@@ -396,7 +403,7 @@ export function ProjectPanel() {
 }
 
 /** The single items at the top of the sidebar, also on the activity bar. */
-const SHORTCUTS = [
+export const SHORTCUTS = [
   { selection: { kind: 'world' }, label: 'World', Icon: PublicIcon },
   { selection: { kind: 'project' }, label: 'Project settings', Icon: SettingsOutlinedIcon },
   { selection: { kind: 'physics' }, label: 'Physics', Icon: SportsBasketballOutlinedIcon },
@@ -427,7 +434,7 @@ const SECTION_ICONS: { title: SectionTitle; Icon: typeof PublicIcon; kinds: Sele
 
 /**
  * The thin strip left of the sidebar, as in VS Code: a button that shows or hides the
- * sidebar (also Ctrl+B), the top items to open in one click, and each section, which
+ * sidebar (also Ctrl+B), the finder (also Ctrl+F), the top items to open in one click, and each section, which
  * shows the sidebar with that section open.
  */
 export function ActivityBar() {
@@ -440,12 +447,13 @@ export function ActivityBar() {
     return { Rooms: Object.keys(b?.docs.rooms ?? {}).length, Tilesets: Object.keys(b?.docs.tilesets ?? {}).length, Sprites: Object.keys(b?.docs.sprites ?? {}).length, 'Entity types': b?.docs.project?.entityTypes.length ?? 0, 'Asset files': b?.assets.length ?? 0 }
   }))
   const { toggleHidden, open, setCollapsed } = useSidebar.getState()
-  const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘B' : 'Ctrl+B'
+  const shortcut = isMac() ? '⌘B' : 'Ctrl+B'
   return (
     <Box component="nav" aria-label="Activity bar" sx={{ width: BAR.activity, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5, py: 1, bgcolor: 'background.bar', borderRight: 1, borderColor: 'divider', overflowY: 'auto', overflowX: 'hidden' }}>
       <ActivityButton title={`${hidden ? 'Show' : 'Hide'} the Project sidebar (${shortcut})`} active={false} onClick={toggleHidden} pressed={!hidden}>
         <ViewSidebarOutlinedIcon sx={{ transform: 'scaleX(-1)' }} />
       </ActivityButton>
+      <FinderButton />
       <Box sx={{ width: '60%', borderTop: 1, borderColor: 'divider', my: 0.5 }} />
       {SHORTCUTS.map(({ selection, label, Icon }) => (
         <ActivityButton key={selection.kind} title={label} active={kind === selection.kind} onClick={() => select(selection)}>
@@ -468,7 +476,7 @@ export function ActivityBar() {
   )
 }
 
-function ActivityButton({ title, active, pressed, onClick, children }: { title: string; active: boolean; pressed?: boolean; onClick: () => void; children: ReactNode }) {
+export function ActivityButton({ title, active, pressed, onClick, children }: { title: string; active: boolean; pressed?: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <Tooltip title={title} placement="right">
       <IconButton

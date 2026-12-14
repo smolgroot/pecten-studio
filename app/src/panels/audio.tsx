@@ -9,7 +9,7 @@ import IconButton from '@mui/material/IconButton'
 import Typography from '@mui/material/Typography'
 import { audioSizeKey, audioTotal, slugify, uniqueId } from '@pecten-studio/core'
 import type { Audio } from '@pecten-studio/core'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { fileUrl } from '../api.ts'
 import { SelectInput, TextInput } from '../fields.tsx'
 import { useStudio } from '../store.ts'
@@ -46,6 +46,9 @@ function withFiles(audio: Audio, paths: string[], soundfonts: string[]): { audio
   return { audio: next, skipped }
 }
 
+/** The row the finder opened: tinted, with a bar at its left so it does not rest on colour alone. */
+const MARKED = { '& > *': { bgcolor: 'action.selected', alignSelf: 'stretch', alignContent: 'center' }, '& > div:first-of-type': { boxShadow: 'inset 3px 0 0 var(--studio-focus)' } } as const
+
 export function AudioEditor() {
   const audio = useStudio((s) => s.bundle?.docs.audio)
   const assets = useStudio((s) => s.bundle?.assets)
@@ -53,6 +56,19 @@ export function AudioEditor() {
   const revision = useStudio((s) => s.revision)
   const commit = useStudio((s) => s.commit)
   const select = useStudio((s) => s.select)
+  const sound = useStudio((s) => s.sound)
+  const page = useRef<HTMLDivElement>(null)
+  const ready = !!(audio && assets && sizes)
+  // A frame later: the dock may only now be putting this page back in view.
+  useEffect(() => {
+    if (!sound || !ready) return
+    const frame = requestAnimationFrame(() => page.current?.querySelector('[aria-current] > *')?.scrollIntoView({ block: 'center' }))
+    return () => cancelAnimationFrame(frame)
+  }, [sound, ready])
+  const row = (kind: 'track' | 'sfx', id: string) => {
+    const marked = sound?.kind === kind && sound.id === id
+    return { 'aria-current': marked || undefined, sx: { display: 'contents', ...(marked && MARKED) } } as const
+  }
   const player = useRef<HTMLAudioElement | null>(null)
   if (!audio || !assets || !sizes) return <Message>The audio file is missing or has errors. See Problems.</Message>
 
@@ -84,7 +100,7 @@ export function AudioEditor() {
   }
 
   return (
-    <Box sx={{ height: '100%', overflow: 'auto' }}>
+    <Box ref={page} sx={{ height: '100%', overflow: 'auto' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, px: 2, py: 1.5, flexWrap: 'wrap' }}>
         <ImportButton label="Import music or sounds" accept=".mid,.midi,.sf2,.xm,.mod,.wav" folder="assets/audio" multiple onImported={add} />
         <UndoButtons />
@@ -104,7 +120,7 @@ export function AudioEditor() {
         {audio.tracks.map((track, index) => {
           const update = (patch: Partial<Audio['tracks'][number]>) => commit('audio', undefined, { ...audio, tracks: audio.tracks.map((t, i) => (i === index ? { ...t, ...patch } : t)) })
           return (
-            <Box key={track.id} sx={{ display: 'contents' }}>
+            <Box key={track.id} {...row('track', track.id)}>
               <Box sx={cell}><TextInput label="Track name" value={track.name} onCommit={(name) => update({ name })} /></Box>
               <Typography variant="body2" color="text.secondary" sx={cell}>{track.format.toUpperCase()}</Typography>
               <Typography noWrap title={track.file} sx={cell}>{track.file}</Typography>
@@ -128,14 +144,14 @@ export function AudioEditor() {
       <Heading>Sound effects</Heading>
       {audio.sfx.length === 0 && <Typography variant="body2" color="text.secondary" sx={{ px: 2, py: 1 }}>No sound effects yet.</Typography>}
       <Box sx={{ display: 'grid', gridTemplateColumns: 'max-content minmax(90px, 1.2fr) minmax(0, 3fr) max-content max-content', alignItems: 'center' }}>
-        {audio.sfx.map((sound, index) => (
-          <Box key={sound.id} sx={{ display: 'contents' }}>
-            <Box sx={cell}><IconButton aria-label={`Play ${sound.name}`} onClick={() => play(sound.file)}><PlayArrowIcon /></IconButton></Box>
-            <Box sx={cell}><TextInput label="Sound name" value={sound.name} onCommit={(name) => commit('audio', undefined, { ...audio, sfx: audio.sfx.map((s, i) => (i === index ? { ...s, name } : s)) })} /></Box>
-            <Typography noWrap title={sound.file} sx={cell}>{sound.file}</Typography>
-            {sizeCell(sound)}
+        {audio.sfx.map((sfx, index) => (
+          <Box key={sfx.id} {...row('sfx', sfx.id)}>
+            <Box sx={cell}><IconButton aria-label={`Play ${sfx.name}`} onClick={() => play(sfx.file)}><PlayArrowIcon /></IconButton></Box>
+            <Box sx={cell}><TextInput label="Sound name" value={sfx.name} onCommit={(name) => commit('audio', undefined, { ...audio, sfx: audio.sfx.map((s, i) => (i === index ? { ...s, name } : s)) })} /></Box>
+            <Typography noWrap title={sfx.file} sx={cell}>{sfx.file}</Typography>
+            {sizeCell(sfx)}
             <Box sx={cell}>
-              <IconButton aria-label={`Remove ${sound.name} from the project`} onClick={() => commit('audio', undefined, { ...audio, sfx: audio.sfx.filter((_, i) => i !== index) })}><DeleteOutlinedIcon /></IconButton>
+              <IconButton aria-label={`Remove ${sfx.name} from the project`} onClick={() => commit('audio', undefined, { ...audio, sfx: audio.sfx.filter((_, i) => i !== index) })}><DeleteOutlinedIcon /></IconButton>
             </Box>
           </Box>
         ))}
